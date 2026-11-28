@@ -172,7 +172,7 @@ class ReactViewsRenderer<PROPS> implements ViewsRenderer<PROPS, HttpRequest<?>>,
     private boolean propsAsJson() {
         try {
             return reactViewsRendererConfiguration.isPropsAsJson();
-        } catch (AbstractMethodError e) {
+        } catch (AbstractMethodError _) {
             // A configuration written by hand and compiled against a release that had no such setting. The method
             // cannot have a default body: the configuration that is bound from properties implements what is abstract.
             return false;
