@@ -4,6 +4,7 @@ import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Requires
 import io.micronaut.core.io.Writable
 import io.micronaut.http.HttpAttributes
+import io.micronaut.web.router.RouteAttributes
 import io.micronaut.http.HttpRequest
 import io.micronaut.http.HttpResponse
 import io.micronaut.http.MutableHttpResponse
@@ -66,7 +67,7 @@ class HeadRequestSpec extends Specification {
         when: "the response of a HEAD request, as a filter finds it: no body, and what the route returned beside it"
         MutableHttpResponse<Object> response = HttpResponse.ok()
         response.setAttribute(HttpAttributes.ROUTE_MATCH, route)
-        response.setAttribute(HttpAttributes.HEAD_BODY, [name: 'Ada'])
+        RouteAttributes.setHeadBody(response, [name: 'Ada'])
         ModelAndView<?> head = swapper.swap(HttpRequest.HEAD('/greeting'), response).get().body()
 
         then:

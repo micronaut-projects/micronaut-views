@@ -27,6 +27,7 @@ import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Produces;
 import io.micronaut.views.ModelAndView;
 import io.micronaut.views.View;
+import io.micronaut.web.router.RouteAttributes;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -75,7 +76,7 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
     private static @Nullable Object model(@NonNull HttpRequest<?> request, @NonNull HttpResponse<?> response) {
         Object body = response.body();
         if (body == null && request.getMethod() == HttpMethod.HEAD) {
-            return response.getAttribute(HttpAttributes.HEAD_BODY).orElse(null);
+            return RouteAttributes.getHeadBody(response).orElse(null);
         }
         return body;
     }
