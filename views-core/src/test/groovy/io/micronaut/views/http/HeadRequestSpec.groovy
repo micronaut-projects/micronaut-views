@@ -23,6 +23,7 @@ import io.micronaut.views.ModelAndView
 import io.micronaut.views.View
 import io.micronaut.views.ViewsRenderer
 import jakarta.inject.Singleton
+import spock.lang.Requires as OnlyIf
 import spock.lang.Specification
 
 import java.util.concurrent.CopyOnWriteArrayList
@@ -112,6 +113,57 @@ class HeadRequestSpec extends Specification {
 
         cleanup:
         context.close()
+    }
+
+    void "a type is found by the name of what it is, extends or implements"() {
+        expect:
+        ModelAndViewResponseBodySwapper.isOfType(type, name) == found
+
+        where:
+        type          | name                      || found
+        ArrayList     | 'java.util.ArrayList'     || true
+        ArrayList     | 'java.util.AbstractList'  || true
+        ArrayList     | 'java.util.List'          || true
+        ArrayList     | 'java.lang.Iterable'      || true
+        List          | 'java.util.Collection'    || true
+        ArrayList     | 'java.lang.AutoCloseable' || false
+        Object        | 'java.util.List'          || false
+        null          | 'java.util.List'          || false
+    }
+
+    @OnlyIf({ HeadRequestSpec.bodyElements() != null })
+    void "a body of elements, which the server closes for a HEAD request, is not the model of the view"() {
+        given:
+        ApplicationContext context = ApplicationContext.run(['spec.name': 'HeadRequestSpec', 'micronaut.security.enabled': false])
+        ModelAndViewResponseBodySwapper swapper = context.getBean(ModelAndViewResponseBodySwapper)
+        def route = context.getBeanDefinition(GreetingController).findMethod('greeting').get()
+
+        when: "what the route returned is a body of elements"
+        boolean read = false
+        Object elements = { -> read = true; null }.asType(bodyElements())
+        MutableHttpResponse<Object> response = HttpResponse.ok()
+        response.setAttribute(HttpAttributes.ROUTE_MATCH, route)
+        RouteAttributes.setHeadBody(response, elements)
+        ModelAndView<?> head = swapper.swap(HttpRequest.HEAD('/greeting'), response).get().body()
+
+        then:
+        head.view.get() == 'greeting'
+        !head.model.present
+        !read
+
+        cleanup:
+        context.close()
+    }
+
+    /**
+     * The type of a body of elements, where the release of Micronaut the spec runs on has it: it is of 5.3.
+     */
+    static Class<?> bodyElements() {
+        try {
+            return Class.forName('io.micronaut.http.body.BodyElements')
+        } catch (ClassNotFoundException ignored) {
+            return null
+        }
     }
 
     @Requires(property = 'spec.name', value = 'HeadRequestSpec')

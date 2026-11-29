@@ -49,6 +49,12 @@ import java.util.function.Supplier;
 final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<ModelAndView<?>> {
 
     private static final MediaType UTF8_HTML = new MediaType(MediaType.TEXT_HTML, Map.of(MediaType.CHARSET_PARAMETER, "UTF-8"));
+
+    /**
+     * The type of a body whose elements the server reads one at a time. It is of Micronaut 5.3, and this module is
+     * compiled against an earlier release, so it is known by its name.
+     */
+    private static final String BODY_ELEMENTS = "io.micronaut.http.body.BodyElements";
     private static final int ORDER = 30;
 
     @Override
@@ -73,17 +79,42 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
      * sent, and keeps it in an attribute: a view that is resolved for such a response is given it as its model all
      * the same, so that a server that writes the body of a HEAD response for the sake of its headers, as Micronaut
      * does from 5.3 for the length of the content, renders the view as it does for a GET, and not without its model.
-     * A body that counts its references, such as a buffer, is no model for that view: the server released it before
-     * it kept it, so it must not be read.
+     * A body the server has let go of is no model for that view and must not be read: one that counts its
+     * references, such as a buffer, was released before it was kept, and a body of elements was closed, or is being.
      */
     private static @Nullable Object model(@NonNull HttpRequest<?> request, @NonNull HttpResponse<?> response) {
         Object body = response.body();
         if (body == null && request.getMethod() == HttpMethod.HEAD) {
             return RouteAttributes.getHeadBody(response)
-                .filter(kept -> !(kept instanceof ReferenceCounted))
+                .filter(kept -> !wasDiscarded(kept))
                 .orElse(null);
         }
         return body;
+    }
+
+    private static boolean wasDiscarded(Object kept) {
+        return kept instanceof ReferenceCounted
+            || kept instanceof AutoCloseable && isOfType(kept.getClass(), BODY_ELEMENTS);
+    }
+
+    /**
+     * @param type A class or an interface
+     * @param name The name of a class or an interface
+     * @return Whether the type is, extends or implements the one of that name
+     */
+    static boolean isOfType(@Nullable Class<?> type, String name) {
+        if (type == null) {
+            return false;
+        }
+        if (type.getName().equals(name) || isOfType(type.getSuperclass(), name)) {
+            return true;
+        }
+        for (Class<?> implemented : type.getInterfaces()) {
+            if (isOfType(implemented, name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private <T> ModelAndView<T> modelAndViewOf(@NonNull AnnotationValue<View> an, @Nullable T body) {
