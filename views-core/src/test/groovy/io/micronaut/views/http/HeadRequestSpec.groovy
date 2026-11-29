@@ -2,6 +2,9 @@ package io.micronaut.views.http
 
 import io.micronaut.context.ApplicationContext
 import io.micronaut.context.annotation.Requires
+import io.micronaut.core.annotation.Order
+import io.micronaut.core.io.buffer.ReferenceCounted
+import io.micronaut.core.order.Ordered
 import io.micronaut.core.io.Writable
 import io.micronaut.http.HttpAttributes
 import io.micronaut.web.router.RouteAttributes
@@ -11,6 +14,8 @@ import io.micronaut.http.MutableHttpResponse
 import io.micronaut.http.HttpStatus
 import io.micronaut.http.annotation.Controller
 import io.micronaut.http.annotation.Get
+import io.micronaut.http.annotation.ResponseFilter
+import io.micronaut.http.annotation.ServerFilter
 import io.micronaut.http.client.BlockingHttpClient
 import io.micronaut.http.client.HttpClient
 import io.micronaut.runtime.server.EmbeddedServer
@@ -28,7 +33,7 @@ class HeadRequestSpec extends Specification {
         given:
         EmbeddedServer server = ApplicationContext.run(EmbeddedServer, ['spec.name': 'HeadRequestSpec', 'micronaut.security.enabled': false])
         BlockingHttpClient client = server.applicationContext.createBean(HttpClient, server.URL).toBlocking()
-        GreetingRenderer renderer = server.applicationContext.getBean(GreetingRenderer)
+        ResolvedModels resolved = server.applicationContext.getBean(ResolvedModels)
 
         when:
         HttpResponse<String> got = client.exchange(HttpRequest.GET('/greeting'), String)
@@ -40,18 +45,18 @@ class HeadRequestSpec extends Specification {
         when: "the server has taken the body off the response of a HEAD request by the time a view is resolved"
         HttpResponse<String> head = client.exchange(HttpRequest.HEAD('/greeting'), String)
 
-        then: "the view is not rendered without its model"
+        then: "the view is resolved with the model of the route, whether the server goes on to render it or not"
         head.status() == HttpStatus.OK
         head.contentType.map { it.name }.orElse(null) == got.contentType.map { it.name }.orElse(null)
         !head.body.present
-        !renderer.models.contains(null)
+        resolved.ofHeadRequests == [[name: 'Ada']]
 
         when: "the route answers later"
         HttpResponse<String> later = client.exchange(HttpRequest.HEAD('/greeting/later'), String)
 
         then:
         later.status() == HttpStatus.OK
-        !renderer.models.contains(null)
+        resolved.ofHeadRequests == [[name: 'Ada'], [name: 'Ada']]
 
         cleanup:
         client.close()
@@ -80,6 +85,31 @@ class HeadRequestSpec extends Specification {
         then:
         !get.model.present
 
+        when: "the route returned a body that counts its references, which the server released before it kept it"
+        boolean read = false
+        ReferenceCounted released = new ReferenceCounted() {
+            @Override
+            ReferenceCounted retain() {
+                read = true
+                return this
+            }
+
+            @Override
+            boolean release() {
+                read = true
+                return true
+            }
+        }
+        MutableHttpResponse<Object> ofBuffer = HttpResponse.ok()
+        ofBuffer.setAttribute(HttpAttributes.ROUTE_MATCH, route)
+        RouteAttributes.setHeadBody(ofBuffer, released)
+        ModelAndView<?> headOfBuffer = swapper.swap(HttpRequest.HEAD('/greeting'), ofBuffer).get().body()
+
+        then: "it is not the model of the view"
+        headOfBuffer.view.get() == 'greeting'
+        !headOfBuffer.model.present
+        !read
+
         cleanup:
         context.close()
     }
@@ -97,6 +127,25 @@ class HeadRequestSpec extends Specification {
         @View('greeting')
         java.util.concurrent.CompletableFuture<Map<String, Object>> later() {
             java.util.concurrent.CompletableFuture.supplyAsync { [name: 'Ada'] as Map<String, Object> }
+        }
+    }
+
+    /**
+     * The models of the views that were resolved for HEAD requests, read from the response after the filter that
+     * resolves them, and so before anything is rendered.
+     */
+    @Requires(property = 'spec.name', value = 'HeadRequestSpec')
+    @ServerFilter(ServerFilter.MATCH_ALL_PATTERN)
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    static class ResolvedModels {
+        final List<Object> ofHeadRequests = new CopyOnWriteArrayList<>()
+
+        @ResponseFilter
+        void resolved(HttpRequest<?> request, MutableHttpResponse<?> response) {
+            if (request.method == io.micronaut.http.HttpMethod.HEAD) {
+                Object body = response.body()
+                ofHeadRequests.add(body instanceof ModelAndView ? body.model.orElse(null) : body)
+            }
         }
     }
 

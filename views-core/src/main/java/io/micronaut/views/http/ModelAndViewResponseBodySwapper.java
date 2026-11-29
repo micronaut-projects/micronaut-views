@@ -18,6 +18,7 @@ package io.micronaut.views.http;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.io.buffer.ReferenceCounted;
 import io.micronaut.core.type.Argument;
 import io.micronaut.http.HttpAttributes;
 import io.micronaut.http.HttpMethod;
@@ -72,11 +73,15 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
      * sent, and keeps it in an attribute: a view that is resolved for such a response is given it as its model all
      * the same, so that a server that writes the body of a HEAD response for the sake of its headers, as Micronaut
      * does from 5.3 for the length of the content, renders the view as it does for a GET, and not without its model.
+     * A body that counts its references, such as a buffer, is no model for that view: the server released it before
+     * it kept it, so it must not be read.
      */
     private static @Nullable Object model(@NonNull HttpRequest<?> request, @NonNull HttpResponse<?> response) {
         Object body = response.body();
         if (body == null && request.getMethod() == HttpMethod.HEAD) {
-            return RouteAttributes.getHeadBody(response).orElse(null);
+            return RouteAttributes.getHeadBody(response)
+                .filter(kept -> !(kept instanceof ReferenceCounted))
+                .orElse(null);
         }
         return body;
     }
