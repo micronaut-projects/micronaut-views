@@ -96,7 +96,7 @@ class ReactContextProviderSpec extends Specification {
         sources.hostPolyfills() >> module("", "host-polyfills.js")
         sources.serverBundle() >> serverBundle
         sources.renderScript() >> renderScript
-        ReactViewsRenderer renderer = new ReactViewsRenderer(provider, configuration, sources, [], Stub(BeanProvider))
+        ReactViewsRenderer renderer = new ReactViewsRenderer(provider, configuration, Stub(ReactViewsPropsConfiguration), sources, [], Stub(BeanProvider))
 
         when:
         String result = WritableUtils.writableToString(renderer.render("App", [:], null)).orElseThrow()
@@ -134,6 +134,6 @@ class ReactContextProviderSpec extends Specification {
         sources.generation() >> 0L
         sources.serverBundle() >> serverBundle
         sources.renderScript() >> renderScript
-        new ReactViewsRenderer(provider, configuration, sources, [], Stub(BeanProvider))
+        new ReactViewsRenderer(provider, configuration, Stub(ReactViewsPropsConfiguration), sources, [], Stub(BeanProvider))
     }
 }

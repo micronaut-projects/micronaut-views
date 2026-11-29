@@ -17,16 +17,26 @@ class PropsAsJsonSpec extends Specification {
         WritableUtils.writableToString(context.getBean(ReactViewsRenderer).render(component, props, request)).orElseThrow()
     }
 
+    /**
+     * The props the browser is handed: the {@code rootProps} of the object the page defines for its client.
+     */
+    private static Map<String, Object> rootProps(ApplicationContext context, String page) {
+        def bootstrap = page =~ /var Micronaut = (\{.*?\});<\/script>/
+        assert bootstrap.find()
+        context.getBean(JsonMapper).readValue(bootstrap.group(1), Map).rootProps as Map<String, Object>
+    }
+
     void "a component is given what the JSON of its props says, and so is the browser"() {
         given:
         ApplicationContext context = ApplicationContext.run('micronaut.views.react.props-as-json': true)
-        String json = context.getBean(JsonMapper).writeValueAsString(PROPS)
+        JsonMapper mapper = context.getBean(JsonMapper)
+        Map<String, Object> json = mapper.readValue(mapper.writeValueAsString(PROPS), Map)
 
         when:
         String result = render(context, "Card", PROPS)
 
         then: "the JSON is what a controller would answer with"
-        json == '{"title":"Middlemarch","genre":"NOVEL","added":"2026-11-27T10:15:30Z","pageCount":880,"tags":["classic","long"]}'
+        json == [title: 'Middlemarch', genre: 'NOVEL', added: '2026-11-27T10:15:30Z', pageCount: 880, tags: ['classic', 'long']]
 
         and: "the component read it"
         result.contains("<title>Middlemarch</title>")
@@ -36,7 +46,8 @@ class PropsAsJsonSpec extends Specification {
         result.contains("<li>classic</li><li>long</li>")
 
         and: "the browser is handed the same, and nothing JSON leaves out"
-        result.contains('"rootProps":' + json)
+        rootProps(context, result) == json
+        !rootProps(context, result).containsKey('secret')
         !result.contains("not for the page")
 
         cleanup:
@@ -53,7 +64,7 @@ class PropsAsJsonSpec extends Specification {
         String result = render(context, "Card", PROPS, request)
 
         then:
-        result.contains('"pageCount":880,"tags":["classic","long"],"url":"https://localhost/demopage"')
+        rootProps(context, result) == [title: 'Middlemarch', genre: 'NOVEL', added: '2026-11-27T10:15:30Z', pageCount: 880, tags: ['classic', 'long'], url: 'https://localhost/demopage']
         result.contains("/static/client.js")
 
         cleanup:
@@ -97,25 +108,45 @@ class PropsAsJsonSpec extends Specification {
 
         then:
         result.contains("Genre: <!-- -->ESSAY")
-        result.contains('"tags":[]')
+        rootProps(context, result).tags == []
 
         cleanup:
         context.close()
     }
 
-    void "a configuration compiled before there was such a setting has it off"() {
+    void "a configuration of the renderer written for an earlier release needs no such setting"() {
         given:
-        ApplicationContext context = ApplicationContext.run()
+        ApplicationContext context = ApplicationContext.run('micronaut.views.react.props-as-json': true)
         ReactViewsRendererConfiguration bound = context.getBean(ReactViewsRendererConfiguration)
-        ReactViewsRendererConfiguration older = Stub() {
-            getClientBundleURL() >> bound.clientBundleURL
-            isHydrateWithoutRequest() >> true
-            isPropsAsJson() >> { throw new AbstractMethodError() }
-        }
-        ReactViewsRenderer renderer = new ReactViewsRenderer(context.getBean(ReactContextProvider), older, context.getBean(ReactJSSources), [], Stub(BeanProvider))
 
-        expect: "the props are the Java object, whose method the component calls"
-        WritableUtils.writableToString(renderer.render("App", TestProps.basic, null)).orElseThrow().contains("Calling a method works: <!-- -->Goodbye Bob!")
+        when: "an implementation with the methods the interface had"
+        ReactViewsRendererConfiguration older = new ReactViewsRendererConfiguration() {
+            @Override
+            String getClientBundleURL() { bound.clientBundleURL }
+
+            @Override
+            boolean isHydrateWithoutRequest() { true }
+
+            @Override
+            String getServerBundlePath() { bound.serverBundlePath }
+
+            @Override
+            String getRenderScript() { bound.renderScript }
+
+            @Override
+            boolean getSandbox() { bound.sandbox }
+        }
+        BeanProvider<JsonMapper> mappers = Stub() {
+            find(_) >> Optional.of(context.getBean(JsonMapper))
+        }
+        ReactViewsRenderer renderer = new ReactViewsRenderer(context.getBean(ReactContextProvider), older, context.getBean(ReactViewsPropsConfiguration), context.getBean(ReactJSSources), [], mappers)
+
+        then: "the setting is read from the configuration of its own"
+        context.getBean(ReactViewsPropsConfiguration).propsAsJson
+        WritableUtils.writableToString(renderer.render("Card", PROPS, null)).orElseThrow().contains("Genre: <!-- -->NOVEL")
+
+        and: "it is off unless it is set"
+        !ApplicationContext.run().withCloseable { it.getBean(ReactViewsPropsConfiguration).propsAsJson }
 
         cleanup:
         context.close()

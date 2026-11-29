@@ -49,6 +49,7 @@ import java.util.WeakHashMap;
 class ReactViewsRenderer<PROPS> implements ViewsRenderer<PROPS, HttpRequest<?>>, ApplicationEventListener<ReactJSSourcesChangedEvent> {
     private final ReactContextProvider contextProvider;
     private final ReactViewsRendererConfiguration reactViewsRendererConfiguration;
+    private final ReactViewsPropsConfiguration propsConfiguration;
     private final ReactJSSources reactJSSources;
     private final List<ReactRenderPostProcessor> postProcessors;
     private final BeanProvider<JsonMapper> jsonMapper;
@@ -56,9 +57,11 @@ class ReactViewsRenderer<PROPS> implements ViewsRenderer<PROPS, HttpRequest<?>>,
 
     ReactViewsRenderer(ReactContextProvider contextProvider,
                        ReactViewsRendererConfiguration reactViewsRendererConfiguration,
+                       ReactViewsPropsConfiguration propsConfiguration,
                        ReactJSSources reactJSSources,
                        List<ReactRenderPostProcessor> postProcessors,
                        BeanProvider<JsonMapper> jsonMapper) {
+        this.propsConfiguration = propsConfiguration;
         this.jsonMapper = jsonMapper;
         this.contextProvider = contextProvider;
         this.reactViewsRendererConfiguration = reactViewsRendererConfiguration;
@@ -148,7 +151,7 @@ class ReactViewsRenderer<PROPS> implements ViewsRenderer<PROPS, HttpRequest<?>>,
         // might also be faster.
         // Or, where the application asks for it, the component is given what the JSON of the props says, which is
         // what the browser is given: the props of a page are then what a controller would answer with.
-        Value guestProps = propsAsJson()
+        Value guestProps = propsConfiguration.isPropsAsJson()
             ? jsonProps(context, props)
             : IntrospectableToTruffleAdapter.wrap(polyglotContext, props);
         // Without a client bundle URL the render script emits markup only. A render that no browser will
@@ -166,16 +169,6 @@ class ReactViewsRenderer<PROPS> implements ViewsRenderer<PROPS, HttpRequest<?>>,
             } catch (IOException e) {
                 throw new MessageBodyException("Could not post-process the render of " + componentName, e);
             }
-        }
-    }
-
-    private boolean propsAsJson() {
-        try {
-            return reactViewsRendererConfiguration.isPropsAsJson();
-        } catch (AbstractMethodError _) {
-            // A configuration written by hand and compiled against a release that had no such setting. The method
-            // cannot have a default body: the configuration that is bound from properties implements what is abstract.
-            return false;
         }
     }
 
