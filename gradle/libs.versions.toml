@@ -18,7 +18,7 @@ commons-lang3 = "3.22.0"
 jackson = "2.23.0"
 managed-rocker = "1.4.0"
 managed-soy = "2024-02-26"
-org-json = "20250517"
+org-json = "20260814"
 managed-thymeleaf = "3.1.7.RELEASE"
 managed-velocity = "2.4.1"
 
