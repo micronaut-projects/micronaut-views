@@ -33,6 +33,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The default {@link ViewsSourceRoots}: in development mode, the roots configured with
@@ -49,7 +50,7 @@ final class DefaultViewsSourceRoots implements ViewsSourceRoots {
 
     private final boolean enabled;
     private final List<Path> configured;
-    private volatile List<Path> reported = List.of();
+    private final AtomicReference<List<Path>> reported = new AtomicReference<>(List.of());
 
     /**
      * @param beanContext The context
@@ -75,7 +76,7 @@ final class DefaultViewsSourceRoots implements ViewsSourceRoots {
         for (Path root : change.roots()) {
             roots.add(root.toAbsolutePath().normalize());
         }
-        reported = List.copyOf(roots);
+        reported.set(List.copyOf(roots));
         if (change.initial()) {
             // only the launcher's roots are watched: an edit under a configured root outside them reaches no engine
             for (Path root : configured) {
@@ -96,7 +97,7 @@ final class DefaultViewsSourceRoots implements ViewsSourceRoots {
         if (!enabled) {
             return List.of();
         }
-        List<Path> reportedRoots = reported;
+        List<Path> reportedRoots = reported.get();
         if (reportedRoots.isEmpty()) {
             return configured;
         }
@@ -117,17 +118,7 @@ final class DefaultViewsSourceRoots implements ViewsSourceRoots {
         if (roots.isEmpty()) {
             return Optional.empty();
         }
-        String name = viewName.replace('\\', '/');
-        while (name.startsWith("/")) {
-            name = name.substring(1);
-        }
-        if (extension != null && !extension.isEmpty()) {
-            String suffix = extension.startsWith(ViewUtils.EXTENSION_SEPARATOR) ? extension : ViewUtils.EXTENSION_SEPARATOR + extension;
-            // appended unless the whole name already ends with it; a directory such as archive.html/ is left as it is
-            if (!name.endsWith(suffix)) {
-                name = name + suffix;
-            }
-        }
+        String name = fileName(viewName, extension);
         if (name.isEmpty()) {
             return Optional.empty();
         }
@@ -145,6 +136,22 @@ final class DefaultViewsSourceRoots implements ViewsSourceRoots {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The name of a view's file relative to a root: separators as slashes, no leading slash, and the extension
+     * appended unless the whole name already ends with it; a directory such as archive.html/ is left as it is.
+     */
+    private static String fileName(String viewName, @Nullable String extension) {
+        String name = viewName.replace('\\', '/');
+        while (name.startsWith("/")) {
+            name = name.substring(1);
+        }
+        if (extension == null || extension.isEmpty()) {
+            return name;
+        }
+        String suffix = extension.startsWith(ViewUtils.EXTENSION_SEPARATOR) ? extension : ViewUtils.EXTENSION_SEPARATOR + extension;
+        return name.endsWith(suffix) ? name : name + suffix;
     }
 
     private static boolean isWithin(Path root, Path candidate) {
