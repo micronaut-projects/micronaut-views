@@ -104,10 +104,19 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
     private boolean existsInSourceRoots(String templateName) {
         // as the resolver names it: a template named with an extension of its own is read as it is named unless the
         // suffix is forced
-        String file = templateName.substring(templateName.lastIndexOf('/') + 1);
-        if (!templateResolver.getForceSuffix() && file.indexOf('.') > 0 && sourceRoots.resolve(templateName, null).isPresent()) {
+        if (!templateResolver.getForceSuffix() && hasExtension(templateName) && sourceRoots.resolve(templateName, null).isPresent()) {
             return true;
         }
         return sourceRoots.resolve(templateName, templateResolver.getSuffix()).isPresent();
+    }
+
+    /**
+     * Whether the file a template names has an extension: a dot after the first character of its last segment, so
+     * that a hidden file such as .header has none.
+     */
+    private static boolean hasExtension(String templateName) {
+        String file = templateName.substring(templateName.lastIndexOf('/') + 1);
+        int dot = file.indexOf('.');
+        return dot >= 1;
     }
 }
