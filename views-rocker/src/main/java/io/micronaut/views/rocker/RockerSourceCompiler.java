@@ -45,8 +45,10 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -57,6 +59,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 /**
@@ -86,6 +89,7 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
 
     private static final Logger LOG = LoggerFactory.getLogger(RockerSourceCompiler.class);
     private static final String ROCKER_MARKER = ".rocker.";
+    private static final String WORK_DIRECTORY_PREFIX = "micronaut-views-rocker";
 
     private final ViewsSourceRoots sourceRoots;
     private final ClassLoader classLoader;
@@ -96,7 +100,7 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
     private final AtomicLong changes = new AtomicLong();
     private @Nullable Path workDirectory;
     private int compilations;
-    private volatile @Nullable Compiled compiled;
+    private final AtomicReference<@Nullable Compiled> compiled = new AtomicReference<>();
     /**
      * The compilations that a later one replaced, until their loader is collected. It keeps the references reachable.
      */
@@ -152,7 +156,7 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
 
     @Override
     public synchronized void close() {
-        compiled = null;
+        compiled.set(null);
         retired.clear();
         Path directory = workDirectory;
         workDirectory = null;
@@ -164,20 +168,18 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
     private Compiled compile() {
         // every lookup, not only an edit, deletes what a collection found since: an idle session reclaims them too
         reclaimCollected();
-        Compiled current = compiled;
+        Compiled current = compiled.get();
         if (current != null && current.changes() == changes.get()) {
             return current;
         }
         synchronized (this) {
-            current = compiled;
+            current = compiled.get();
             long reported = changes.get();
             if (current == null || current.changes() != reported) {
                 // a change reported while compiling leaves this compilation behind the count: the next lookup
                 // compiles again
                 current = compileTemplates(reported);
-                Compiled previous = compiled;
-                compiled = current;
-                retire(previous);
+                retire(compiled.getAndSet(current));
             }
             return current;
         }
@@ -309,15 +311,7 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
         Set<String> entries = new LinkedHashSet<>();
         for (ClassLoader loader = classLoader; loader != null; loader = loader.getParent()) {
             if (loader instanceof URLClassLoader urlClassLoader) {
-                for (URL url : urlClassLoader.getURLs()) {
-                    if ("file".equals(url.getProtocol())) {
-                        try {
-                            entries.add(Path.of(url.toURI()).toString());
-                        } catch (URISyntaxException | IllegalArgumentException e) {
-                            // not a file the compiler can read
-                        }
-                    }
-                }
+                addFiles(urlClassLoader, entries);
             }
         }
         String javaClassPath = System.getProperty("java.class.path", "");
@@ -329,10 +323,28 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
         return String.join(File.pathSeparator, entries);
     }
 
+    /**
+     * Adds the files among the URLs of a class loader to a class path.
+     *
+     * @param loader The class loader
+     * @param entries The class path
+     */
+    private static void addFiles(URLClassLoader loader, Set<String> entries) {
+        for (URL url : loader.getURLs()) {
+            if ("file".equals(url.getProtocol())) {
+                try {
+                    entries.add(Path.of(url.toURI()).toString());
+                } catch (URISyntaxException | IllegalArgumentException e) {
+                    // not a file the compiler can read
+                }
+            }
+        }
+    }
+
     private synchronized Path nextOutput() throws IOException {
         Path base = workDirectory;
         if (base == null) {
-            base = Files.createTempDirectory("micronaut-views-rocker");
+            base = createWorkDirectory();
             workDirectory = base;
         }
         // a compilation is kept until its loader is collected: a model of it may still be rendering, and loads its
@@ -381,6 +393,29 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
      */
     synchronized @Nullable Path workDirectory() {
         return workDirectory;
+    }
+
+    /**
+     * Creates the directory the templates are compiled into, which only the user running the application can read
+     * or write: the compiled classes are loaded from it.
+     *
+     * @return The directory
+     * @throws IOException If it cannot be created
+     */
+    private static Path createWorkDirectory() throws IOException {
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return Files.createTempDirectory(WORK_DIRECTORY_PREFIX,
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        }
+        Path directory = Files.createTempDirectory(WORK_DIRECTORY_PREFIX);
+        File file = directory.toFile();
+        boolean ownerOnly = file.setReadable(false, false) && file.setReadable(true, true)
+            && file.setWritable(false, false) && file.setWritable(true, true)
+            && file.setExecutable(false, false) && file.setExecutable(true, true);
+        if (!ownerOnly) {
+            LOG.debug("Unable to restrict {} to its owner", directory);
+        }
+        return directory;
     }
 
     private static void delete(Path directory) {

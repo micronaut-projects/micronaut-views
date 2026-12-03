@@ -30,9 +30,8 @@ class RockerSourceCompilerTest {
     void repeatedTemplateEditsDeleteTheCompilationsNoModelUsesAndKeepTheOneInUse() throws IOException, InterruptedException {
         Path page = root.resolve("page.rocker.html");
         Files.writeString(page, "<p>edit 0</p>\n");
-        RockerSourceCompiler compiler = new RockerSourceCompiler("views/", sourceRoots(root), getClass().getClassLoader());
         Path workDirectory;
-        try {
+        try (RockerSourceCompiler compiler = new RockerSourceCompiler("views/", sourceRoots(root), getClass().getClassLoader())) {
             // a model of the first compilation is still in use, as one rendering while the template is edited
             RockerModel inUse = compiler.model(PAGE).orElseThrow();
             workDirectory = compiler.workDirectory();
@@ -75,8 +74,6 @@ class RockerSourceCompilerTest {
             assertEquals(2, compilations.size(), "an idle session reclaims the retired compilations: " + compilations);
             assertTrue(Files.isDirectory(firstCompilation), "the compilation of a model in use is kept: " + compilations);
             assertEquals("<p>edit 0</p>", inUse.render().toString().trim());
-        } finally {
-            compiler.close();
         }
         assertFalse(Files.exists(workDirectory), "closing deletes every compilation");
     }

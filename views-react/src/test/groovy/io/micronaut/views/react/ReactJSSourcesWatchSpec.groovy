@@ -267,7 +267,9 @@ class ReactJSSourcesWatchSpec extends Specification {
                     return new FileWatcherRegistration() {
                         Path root() { root }
                         boolean isActive() { true }
-                        void close() { }
+                        void close() {
+                            // nothing to release: the registration only records the listener
+                        }
                     }
                 }
             }
@@ -311,6 +313,7 @@ class ReactJSSourcesWatchSpec extends Specification {
 
         @Override
         void reloadCss(Path stylesheet) {
+            // the spec counts page reloads only
         }
     }
 }
