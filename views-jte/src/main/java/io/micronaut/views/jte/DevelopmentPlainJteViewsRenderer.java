@@ -19,23 +19,18 @@ import gg.jte.ContentType;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.DevelopmentActive;
-import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.io.Writable;
 import io.micronaut.core.io.scan.ClassPathResourceLoader;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.MediaType;
 import io.micronaut.http.annotation.Produces;
-import io.micronaut.views.ReloadableViewsRenderer;
 import io.micronaut.views.ViewUtils;
 import io.micronaut.views.ViewsConfiguration;
 import io.micronaut.views.ViewsSourceRoots;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
-
-import java.nio.file.Paths;
-import java.util.Set;
 
 /**
  * The text/plain JTE renderer of development mode: templates of the views source roots are compiled at runtime, and
@@ -52,7 +47,7 @@ import java.util.Set;
 @Requires(classes = HttpRequest.class)
 @DevelopmentActive
 @Replaces(PlainJteViewsRenderer.class)
-final class DevelopmentPlainJteViewsRenderer<T> extends PlainJteViewsRenderer<T> implements ReloadableViewsRenderer<T, HttpRequest<?>> {
+final class DevelopmentPlainJteViewsRenderer<T> extends PlainJteViewsRenderer<T> implements DevelopmentJteViewsRenderer<T> {
 
     private final @Nullable DevelopmentJteTemplates templates;
 
@@ -67,11 +62,8 @@ final class DevelopmentPlainJteViewsRenderer<T> extends PlainJteViewsRenderer<T>
                                 ViewsSourceRoots sourceRoots,
                                 @Nullable ClassPathResourceLoader resourceLoader) {
         super(viewsConfiguration, jteViewsRendererConfiguration);
-        this.templates = sourceRoots.isEnabled()
-            ? new DevelopmentJteTemplates(viewsConfiguration, jteViewsRendererConfiguration, ContentType.Plain,
-                Paths.get(jteViewsRendererConfiguration.getDynamicPath()).resolve("plain"), sourceRoots,
-                resourceLoader != null ? resourceLoader.getClassLoader() : null)
-            : null;
+        this.templates = DevelopmentJteViewsRenderer.templates(viewsConfiguration, jteViewsRendererConfiguration, sourceRoots,
+            resourceLoader, ContentType.Plain, "plain");
     }
 
     @Override
@@ -87,26 +79,8 @@ final class DevelopmentPlainJteViewsRenderer<T> extends PlainJteViewsRenderer<T>
         return templates == null ? super.exists(viewName) : templates.exists(viewName);
     }
 
-    /**
-     * The extensions of jte templates, {@code jte} and {@code kte}.
-     *
-     * @return The extensions
-     */
     @Override
-    public @NonNull Set<String> extensions() {
-        return DevelopmentJteTemplates.WATCHED_EXTENSIONS;
-    }
-
-    /**
-     * Has the templates the change reports, and those that use them, compiled again on their next render.
-     * Precompiled templates are classes, and follow the class reload instead.
-     *
-     * @param change The templates that changed or went
-     */
-    @Override
-    public void reload(@NonNull ResourceChange change) {
-        if (templates != null) {
-            templates.changed(change);
-        }
+    public @Nullable DevelopmentJteTemplates templates() {
+        return templates;
     }
 }
