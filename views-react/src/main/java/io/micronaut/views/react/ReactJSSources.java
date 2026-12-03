@@ -138,7 +138,11 @@ class ReactJSSources implements ApplicationEventListener<FileChangedEvent> {
     }
 
     @Override
-    public synchronized void onApplicationEvent(FileChangedEvent event) {
+    public void onApplicationEvent(FileChangedEvent event) {
+        fileChanged(event);
+    }
+
+    private synchronized void fileChanged(FileChangedEvent event) {
         if (event.getEventType() == WatchEventType.DELETE) {
             return;
         }

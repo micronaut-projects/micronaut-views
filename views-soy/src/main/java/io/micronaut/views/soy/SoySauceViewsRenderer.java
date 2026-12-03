@@ -152,23 +152,12 @@ public class SoySauceViewsRenderer<T> implements ViewsRenderer<T, HttpRequest<?>
         final SoySauce.Renderer renderer = templates.renderTemplate(TemplateName.of(viewName));
         renderer.setData(context);
         if (injectNonce) {
-            Optional<Object> nonceObj = request != null ? request.getAttribute(CspFilter.NONCE_PROPERTY) : Optional.empty();
-            if (nonceObj.isPresent()) {
-                String nonceValue = ((String) nonceObj.get());
-                ijOverlay.put(INJECTED_NONCE_PROPERTY, nonceValue);
-            }
+            putNonce(ijOverlay, request);
         }
         renderer.setIj(ijOverlay);
 
         if (this.soyMicronautConfiguration.isRenamingEnabled() && this.namingMapProvider != null) {
-            SoyCssRenamingMap cssMap = this.namingMapProvider.cssRenamingMap();
-            SoyIdRenamingMap idMap = this.namingMapProvider.idRenamingMap();
-            if (cssMap != null) {
-                renderer.setCssRenamingMap(cssMap);
-            }
-            if (idMap != null) {
-                renderer.setXidRenamingMap(idMap);
-            }
+            setRenamingMaps(renderer, this.namingMapProvider);
         }
 
         try {
@@ -205,6 +194,25 @@ public class SoySauceViewsRenderer<T> implements ViewsRenderer<T, HttpRequest<?>
         } catch (ExecutionException exe) {
             throw new ViewRenderingException(
                     "Execution error while rendering Soy Sauce view [" + viewName + "]: " + exe.getMessage(), exe);
+        }
+    }
+
+    private static void putNonce(Map<String, Object> ijOverlay, @Nullable HttpRequest<?> request) {
+        Optional<Object> nonceObj = request != null ? request.getAttribute(CspFilter.NONCE_PROPERTY) : Optional.empty();
+        if (nonceObj.isPresent()) {
+            String nonceValue = ((String) nonceObj.get());
+            ijOverlay.put(INJECTED_NONCE_PROPERTY, nonceValue);
+        }
+    }
+
+    private static void setRenamingMaps(SoySauce.Renderer renderer, SoyNamingMapProvider namingMapProvider) {
+        SoyCssRenamingMap cssMap = namingMapProvider.cssRenamingMap();
+        SoyIdRenamingMap idMap = namingMapProvider.idRenamingMap();
+        if (cssMap != null) {
+            renderer.setCssRenamingMap(cssMap);
+        }
+        if (idMap != null) {
+            renderer.setXidRenamingMap(idMap);
         }
     }
 

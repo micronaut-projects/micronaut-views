@@ -37,6 +37,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The Soy renderer of development mode: it compiles the file set again when a Soy file changes, and renders the
@@ -59,8 +60,10 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSoySauceViewsRenderer.class);
 
     private final boolean precompiled;
-    private volatile SoySauce current;
-    private volatile @Nullable ViewRenderingException compileFailure;
+    /**
+     * The latest templates that compiled, and the failure of the latest compilation, if it failed.
+     */
+    private final AtomicReference<Compilation> compilation;
 
     /**
      * @param viewsConfiguration Views configuration properties.
@@ -84,7 +87,7 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
                                              @Nullable SoySauce compiledTemplates) {
         super(viewsConfiguration, cspConfiguration, namingMapProvider, soyConfiguration, compiledTemplates);
         this.precompiled = compiledTemplates != null;
-        this.current = soySauce;
+        this.compilation = new AtomicReference<>(new Compilation(soySauce, null));
     }
 
     /**
@@ -112,25 +115,24 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
             return;
         }
         try {
-            current = compile();
-            compileFailure = null;
+            compilation.set(new Compilation(compile(), null));
         } catch (ViewRenderingException e) {
             LOG.error("{}", e.getMessage());
-            compileFailure = e;
+            failed(e);
         } catch (RuntimeException e) {
             // the provider failed to build the file set, for example because a file it adds was removed
             LOG.error("Soy file set could not be built: {}", e.getMessage());
-            compileFailure = new ViewRenderingException("Soy file set could not be built: " + e.getMessage(), e);
+            failed(new ViewRenderingException("Soy file set could not be built: " + e.getMessage(), e));
         }
     }
 
     @Override
     public @NonNull Writable render(@NonNull String viewName, @Nullable T data, @Nullable HttpRequest<?> request) {
-        ViewRenderingException failure = compileFailure;
-        if (failure != null) {
-            throw failure;
+        Compilation latest = compilation.get();
+        if (latest.failure() != null) {
+            throw latest.failure();
         }
-        return render(current, viewName, data, request);
+        return render(latest.templates(), viewName, data, request);
     }
 
     /**
@@ -142,7 +144,17 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      */
     @Override
     public boolean exists(@NonNull String view) {
-        return compileFailure != null || current.hasTemplate(view);
+        Compilation latest = compilation.get();
+        return latest.failure() != null || latest.templates().hasTemplate(view);
+    }
+
+    /**
+     * The latest compilation failed: the templates of the last one that compiled are kept.
+     *
+     * @param failure The failure
+     */
+    private void failed(ViewRenderingException failure) {
+        compilation.updateAndGet(latest -> new Compilation(latest.templates(), failure));
     }
 
     private SoySauce compile() {
@@ -157,5 +169,15 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
             throw new ViewRenderingException(
                 "Soy template compilation failed: " + se.getMessage(), se);
         }
+    }
+
+    /**
+     * A compilation of the file set: the templates that compiled last, and the failure of this compilation, if it
+     * failed.
+     *
+     * @param templates The templates
+     * @param failure The failure, if any
+     */
+    private record Compilation(SoySauce templates, @Nullable ViewRenderingException failure) {
     }
 }
