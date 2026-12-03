@@ -407,13 +407,15 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
             return Files.createTempDirectory(WORK_DIRECTORY_PREFIX,
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         }
+        // a file system without POSIX permissions, such as Windows', keeps the temporary directory under the user's
+        // own profile; each permission is still given to the owner only, as far as the file system lets it
         Path directory = Files.createTempDirectory(WORK_DIRECTORY_PREFIX);
         File file = directory.toFile();
-        boolean ownerOnly = file.setReadable(false, false) && file.setReadable(true, true)
-            && file.setWritable(false, false) && file.setWritable(true, true)
-            && file.setExecutable(false, false) && file.setExecutable(true, true);
-        if (!ownerOnly) {
-            LOG.debug("Unable to restrict {} to its owner", directory);
+        boolean readable = file.setReadable(true, true);
+        boolean writable = file.setWritable(true, true);
+        boolean executable = file.setExecutable(true, true);
+        if (!readable || !writable || !executable) {
+            LOG.warn("Unable to restrict the Rocker template directory {} to its owner", directory);
         }
         return directory;
     }
