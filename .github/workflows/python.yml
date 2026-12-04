@@ -32,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       present: ${{ steps.detect.outputs.present }}
+      graalvm-version: ${{ steps.graalvm.outputs.version }}
+      graalvm-java-version: ${{ steps.graalvm.outputs.java-version }}
     steps:
       - name: "📥 Checkout repository"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -47,6 +49,12 @@ jobs:
             echo "present=false" >> "$GITHUB_OUTPUT"
             echo "No project applies the io.micronaut.build.internal.python plugin, nothing to do"
           fi
+      - name: "🔍 Detect the GraalVM version"
+        id: graalvm
+        if: steps.detect.outputs.present == 'true'
+        # GraalPy only runs on the GraalVM JDK of its own Truffle line, so the version is read from the repository
+        # instead of pinned here: see .github/scripts/python-graalvm-version.py for where it comes from.
+        run: python3 .github/scripts/python-graalvm-version.py
   build:
     name: "build"
     needs: detect
@@ -81,14 +89,8 @@ jobs:
         uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173 # v1
         with:
           distribution: 'graalvm'
-          java-version: '25'
-          # Must match the org.graalvm.* version the Micronaut platform resolves for
-          # micronaut-context-python, currently 25.6.5.1. GraalPy and Truffle will not run on a
-          # different GraalVM than the jars were built for, and the mismatch does not report itself
-          # as a version problem: the tests fail in Truffle's own static initialisers with
-          # EnumConstantNotPresentException, or the Python compiler dies with "Compiler
-          # initialization failed cannot continue". Check this when micronaut is bumped.
-          version: '25.6'
+          java-version: ${{ needs.detect.outputs.graalvm-java-version }}
+          version: ${{ needs.detect.outputs.graalvm-version }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           native-image-job-reports: true
 
