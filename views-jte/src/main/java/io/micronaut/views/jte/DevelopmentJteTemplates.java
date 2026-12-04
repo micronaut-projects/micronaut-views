@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
@@ -161,36 +162,40 @@ final class DevelopmentJteTemplates {
             return Optional.of(Paths.get(jteViewsRendererConfiguration.getDynamicSourcePath()));
         }
         // do we have a conventional 'src' folder?
-        try {
-            Path src = Paths.get("src");
-            if (Files.exists(src)) {
-                // micronaut-views convention - templates are in a folder under src/<sourceset>/resources
-                try (Stream<Path> search = Files.find(src, 2, ((path, basicFileAttributes) ->
-                    path.endsWith("resources") && basicFileAttributes.isDirectory()
-                ))) {
-                    List<Path> jteSrc = search.map(p -> p.resolve(folder))
-                        .filter(Files::exists)
-                        .toList();
-                    if (jteSrc.size() == 1) {
-                        return Optional.of(jteSrc.get(0));
-                    }
-                }
+        return findSourceDirectory(Paths.get("src"), folder);
+    }
 
-                // JTE convention src/<sourceset>/jte
-                try (Stream<Path> search = Files.find(src, 2, ((path, basicFileAttributes) ->
-                    path.endsWith("jte") && basicFileAttributes.isDirectory()
-                ))) {
-                    List<Path> jteSrc = search
-                        .filter(Files::exists)
-                        .toList();
-                    if (jteSrc.size() == 1) {
-                        return Optional.of(jteSrc.get(0));
-                    }
-                }
+    /**
+     * The directory of the views under a conventional source directory: the views folder of the one
+     * {@code <sourceset>/resources} directory that has it, as micronaut-views lays them out, or else the one
+     * {@code <sourceset>/jte} directory, as JTE does.
+     *
+     * @param src The source directory, such as {@code src}
+     * @param folder The views folder
+     * @return The directory, if exactly one matches
+     */
+    static Optional<Path> findSourceDirectory(Path src, String folder) {
+        if (!Files.exists(src)) {
+            return Optional.empty();
+        }
+        try {
+            Optional<Path> resources = findSingle(src, "resources", directory -> directory.resolve(folder));
+            if (resources.isPresent()) {
+                return resources;
             }
+            return findSingle(src, "jte", UnaryOperator.identity());
         } catch (IOException e) {
             LOGGER.debug("Could not search for the dynamic views source directory", e);
+            return Optional.empty();
         }
-        return Optional.empty();
+    }
+
+    private static Optional<Path> findSingle(Path src, String name, UnaryOperator<Path> mapping) throws IOException {
+        try (Stream<Path> search = Files.find(src, 2, (path, attributes) -> path.endsWith(name) && attributes.isDirectory())) {
+            List<Path> found = search.map(mapping)
+                .filter(Files::exists)
+                .toList();
+            return found.size() == 1 ? Optional.of(found.get(0)) : Optional.empty();
+        }
     }
 }
