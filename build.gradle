@@ -15,9 +15,11 @@ project(":test-suite-graal") {
 }
 
 if (System.getenv("SONAR_TOKEN") != null) {
-    // exclude TCK from coverage
+    // exclude TCK from coverage, and the CI tooling that the project template syncs, which is tested there
+    // (micronaut-build 8.2.3 and later exclude it themselves)
     def coverageExcludes = [
             "**/tck/**",
+            ".github/**",
     ]
     sonarqube {
         properties {
