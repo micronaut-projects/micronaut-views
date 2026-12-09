@@ -24,7 +24,7 @@
         }
     </script>
     <style type="text/css">
-        .lang-java { display: block }; .lang-python { display: block }; .lang-kotlin { display: block }; .lang-groovy { display: block }; .lang-scala { display: block }; 
+        
     </style>
 </head>
 
@@ -1623,7 +1623,9 @@ micronaut.views.soy.renaming-enabled=true</code></pre>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {views = {soy = {enabled = true, renaming-enabled = true}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.soy]
+enabled = true
+renaming-enabled = true</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -2368,8 +2370,106 @@ the first newline after a Jinja block.</p>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The default template extension</p></td>
 <td class="tableblock halign-left valign-top"></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>micronaut.views.jinja.autoescape</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether Jinjava HTML-escapes the output of template expressions unless the value is marked safe,
+ as Flask does. A template block can switch it off with the autoescape tag.
+ Defaults to true. Set to false to retain unescaped expression output.</p></td>
+<td class="tableblock halign-left valign-top"></td>
+</tr>
 </tbody>
 </table>
+<div class="sect2">
+<h3 id="_autoescape">Autoescape</h3>
+<div class="paragraph">
+<p>By default, Jinjava HTML-escapes the output of <code>{{ }}</code> expressions. Templates do not need a manual <code>| e</code> filter
+to HTML-escape untrusted values. For example, <code>&lt;h1&gt;{{ message }}&lt;/h1&gt;</code> renders a <code>message</code> of <code>&lt;b&gt;x&lt;/b&gt;</code> as
+<code>&lt;h1&gt;&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt;&lt;/h1&gt;</code>.</p>
+</div>
+<div class="paragraph">
+<p>Earlier versions left autoescaping disabled. To retain that behaviour, explicitly set
+<code>micronaut.views.jinja.autoescape</code> to <code>false</code>:</p>
+</div>
+<div class="openblock">
+<div class="title">application configuration</div>
+<div class="content">
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-properties hljs" data-lang="properties">micronaut.views.jinja.autoescape=false</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-yaml hljs" data-lang="yaml">micronaut:
+  views:
+    jinja:
+      autoescape: false</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.jinja]
+autoescape = false</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy-config hljs" data-lang="groovy-config">micronaut {
+  views {
+    jinja {
+      autoescape = false
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-hocon hljs" data-lang="hocon">{
+  micronaut {
+    views {
+      jinja {
+        autoescape = false
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-json-config hljs" data-lang="json-config">{
+  "micronaut": {
+    "views": {
+      "jinja": {
+        "autoescape": false
+      }
+    }
+  }
+}</code></pre>
+</div>
+</div>
+</div>
+</div>
+<div class="paragraph">
+<p>Trusted HTML can be marked with the <code>| safe</code> filter, and a block can switch autoescaping off with
+<code>{% autoescape false %} ... {% endautoescape %}</code>. Only use these opt-outs for trusted content.</p>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+With autoescaping enabled, do not also apply the <code>| escape</code> (or <code>| e</code>) filter to the same value. The value is
+already escaped, so <code>| escape</code> escapes it a second time and <code>&amp;lt;</code> is rendered as <code>&amp;amp;lt;</code>.
+</td>
+</tr>
+</table>
+</div>
+</div>
 </div>
 </div>
 
@@ -3056,7 +3156,15 @@ micronaut.executors.blocking.virtual=false</code></pre>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {views = {react = {server-bundle-path = "classpath:views/ssr-components.mjs"}}, router = {static-resources = {js = {mapping = "/static/**", paths = "classpath:static"}}}, executors = {blocking = {virtual = false}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.react]
+server-bundle-path = "classpath:views/ssr-components.mjs"
+
+[micronaut.router.static-resources.js]
+mapping = "/static/**"
+paths = "classpath:static"
+
+[micronaut.executors.blocking]
+virtual = false</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3184,7 +3292,12 @@ micronaut.io.watch.paths=build/resources/main/views</code></pre>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {server = {netty = {responses = {file = {cache-seconds = 0}}}}, io = {watch = {enabled = true, paths = "build/resources/main/views"}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.server.netty.responses.file]
+cache-seconds = 0
+
+[micronaut.io.watch]
+enabled = true
+paths = "build/resources/main/views"</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -3432,7 +3545,8 @@ running in the <code>dev</code> environment, and the property must be set:</p>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {views = {react = {dev = {enabled = true}}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.react.dev]
+enabled = true</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -5636,7 +5750,8 @@ By default, CSP is disabled. To enable CSP, modify your configuration. For examp
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {views = {csp = {enabled = true}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.csp]
+enabled = true</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
@@ -5783,7 +5898,10 @@ micronaut.views.csp.policyDirectives=default-src https: self:; script-src 'nonce
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
-<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">micronaut = {views = {csp = {enabled = true, generateNonce = true, policyDirectives = "default-src https: self:; script-src \'nonce-{#nonceValue}\';"}}}</code></pre>
+<pre class="highlightjs highlight"><code class="language-toml hljs" data-lang="toml">[micronaut.views.csp]
+enabled = true
+generateNonce = true
+policyDirectives = "default-src https: self:; script-src \'nonce-{#nonceValue}\';"</code></pre>
 </div>
 </div>
 <div class="listingblock multi-language-sample">
