@@ -3,5 +3,6 @@ import * as preact from 'preact';
 
 // Page components
 import App from './components/App';
+import Card from './components/Card';
 
-export { preact, renderToString, App };
+export { preact, renderToString, App, Card };
