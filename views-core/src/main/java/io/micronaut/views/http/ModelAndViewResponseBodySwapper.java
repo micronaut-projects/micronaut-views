@@ -25,6 +25,7 @@ import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
+import io.micronaut.http.body.BodyElements;
 import io.micronaut.http.annotation.Produces;
 import io.micronaut.views.ModelAndView;
 import io.micronaut.views.View;
@@ -50,11 +51,6 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
 
     private static final MediaType UTF8_HTML = new MediaType(MediaType.TEXT_HTML, Map.of(MediaType.CHARSET_PARAMETER, "UTF-8"));
 
-    /**
-     * The type of a body whose elements the server reads one at a time. It is of Micronaut 5.3, and this module is
-     * compiled against an earlier release, so it is known by its name.
-     */
-    private static final String BODY_ELEMENTS = "io.micronaut.http.body.BodyElements";
     private static final int ORDER = 30;
 
     @Override
@@ -94,27 +90,7 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
 
     private static boolean wasDiscarded(Object kept) {
         return kept instanceof ReferenceCounted
-            || kept instanceof AutoCloseable && isOfType(kept.getClass(), BODY_ELEMENTS);
-    }
-
-    /**
-     * @param type A class or an interface
-     * @param name The name of a class or an interface
-     * @return Whether the type is, extends or implements the one of that name
-     */
-    static boolean isOfType(@Nullable Class<?> type, String name) {
-        if (type == null) {
-            return false;
-        }
-        if (type.getName().equals(name) || isOfType(type.getSuperclass(), name)) {
-            return true;
-        }
-        for (Class<?> implemented : type.getInterfaces()) {
-            if (isOfType(implemented, name)) {
-                return true;
-            }
-        }
-        return false;
+            || kept instanceof BodyElements<?>;
     }
 
     private <T> ModelAndView<T> modelAndViewOf(@NonNull AnnotationValue<View> an, @Nullable T body) {
