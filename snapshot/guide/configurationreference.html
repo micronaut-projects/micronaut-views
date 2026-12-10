@@ -46,7 +46,7 @@
         <div class="docs-content">
             <div class="project">
                 <h1>Configuration Reference</h1>
-                <p><strong>Version:</strong>6.3.2-SNAPSHOT</p>
+                <p><strong>Version:</strong>6.4.0-SNAPSHOT</p>
                 <p></p>
             </div>
 <div class="sect2">
@@ -1477,9 +1477,45 @@
 </div>
 <div class="sect2">
 <h3 id="_micronaut_views_react_config_properties">Micronaut Views React Config Properties</h3>
+<a id="io.micronaut.views.react.ReactViewsPropsConfiguration" href="#io.micronaut.views.react.ReactViewsPropsConfiguration">&#128279;</a>
+<table class="tableblock frame-all grid-all stretch">
+<caption class="title">Table 15. Configuration Properties for <a href="../api/io/micronaut/views/react/ReactViewsPropsConfiguration.html">ReactViewsPropsConfiguration</a></caption>
+<colgroup>
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+<col style="width: 25%;">
+</colgroup>
+<thead>
+<tr>
+<th class="tableblock halign-left valign-top">Property</th>
+<th class="tableblock halign-left valign-top">Type</th>
+<th class="tableblock halign-left valign-top">Description</th>
+<th class="tableblock halign-left valign-top">Default value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock"><code>micronaut.views.react.props-as-json</code></p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">boolean</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Whether a component is given its props as JSON: the props are written by the {@code JsonMapper} of the
+ application, and what the component reads is what that JSON says, on the server as in the browser.</p>
+<p class="tableblock"> &lt;p&gt;Without it the component reads the Java object, property by property, on the server, and the browser is
+ handed what {@code JSON.stringify} makes of that. The two differ from what a controller of the same
+ application answers with for the same object: an enum is no string, a date is a Java object, and what the
+ annotations of JSON say of names and of what is left out is not followed. With it, the props of a page are
+ what the mapper writes for the object, which is what a controller answers with unless the route restricts
+ its response, as with {@code @JsonView}: the mapper is called as it is, and no view of a route is applied. A
+ method of a props object cannot be called then, since JSON has none; a component that does so cannot be made
+ live in a browser either way.&lt;/p&gt;</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">false</p></td>
+</tr>
+</tbody>
+</table>
+<div style="page-break-after: always;"></div>
 <a id="io.micronaut.views.react.ReactViewsRendererConfiguration" href="#io.micronaut.views.react.ReactViewsRendererConfiguration">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 15. Configuration Properties for <a href="../api/io/micronaut/views/react/ReactViewsRendererConfiguration.html">ReactViewsRendererConfiguration</a></caption>
+<caption class="title">Table 16. Configuration Properties for <a href="../api/io/micronaut/views/react/ReactViewsRendererConfiguration.html">ReactViewsRendererConfiguration</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1546,7 +1582,7 @@
 <h3 id="_micronaut_views_react_dev_config_properties">Micronaut Views React Dev Config Properties</h3>
 <a id="io.micronaut.views.react.dev.ReactDevConfiguration" href="#io.micronaut.views.react.dev.ReactDevConfiguration">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 16. Configuration Properties for <a href="../api/io/micronaut/views/react/dev/ReactDevConfiguration.html">ReactDevConfiguration</a></caption>
+<caption class="title">Table 17. Configuration Properties for <a href="../api/io/micronaut/views/react/dev/ReactDevConfiguration.html">ReactDevConfiguration</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1598,7 +1634,7 @@
 <h3 id="_micronaut_views_rocker_config_properties">Micronaut Views Rocker Config Properties</h3>
 <a id="io.micronaut.views.rocker.RockerViewsRendererConfigurationProperties" href="#io.micronaut.views.rocker.RockerViewsRendererConfigurationProperties">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 17. Configuration Properties for <a href="../api/io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html">RockerViewsRendererConfigurationProperties</a></caption>
+<caption class="title">Table 18. Configuration Properties for <a href="../api/io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html">RockerViewsRendererConfigurationProperties</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1647,7 +1683,7 @@
 <h3 id="_micronaut_views_soy_config_properties">Micronaut Views Soy Config Properties</h3>
 <a id="io.micronaut.views.soy.SoyViewsRendererConfigurationProperties" href="#io.micronaut.views.soy.SoyViewsRendererConfigurationProperties">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 18. Configuration Properties for <a href="../api/io/micronaut/views/soy/SoyViewsRendererConfigurationProperties.html">SoyViewsRendererConfigurationProperties</a></caption>
+<caption class="title">Table 19. Configuration Properties for <a href="../api/io/micronaut/views/soy/SoyViewsRendererConfigurationProperties.html">SoyViewsRendererConfigurationProperties</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1689,7 +1725,7 @@
 <h3 id="_micronaut_views_thymeleaf_config_properties">Micronaut Views Thymeleaf Config Properties</h3>
 <a id="io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfigurationProperties" href="#io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfigurationProperties">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 19. Configuration Properties for <a href="../api/io/micronaut/views/thymeleaf/ThymeleafViewsRendererConfigurationProperties.html">ThymeleafViewsRendererConfigurationProperties</a></caption>
+<caption class="title">Table 20. Configuration Properties for <a href="../api/io/micronaut/views/thymeleaf/ThymeleafViewsRendererConfigurationProperties.html">ThymeleafViewsRendererConfigurationProperties</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1773,7 +1809,7 @@
 <h3 id="_micronaut_views_turbo_config_properties">Micronaut Views Turbo Config Properties</h3>
 <a id="io.micronaut.views.turbo.TurboConfigurationProperties" href="#io.micronaut.views.turbo.TurboConfigurationProperties">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 20. Configuration Properties for <a href="../api/io/micronaut/views/turbo/TurboConfigurationProperties.html">TurboConfigurationProperties</a></caption>
+<caption class="title">Table 21. Configuration Properties for <a href="../api/io/micronaut/views/turbo/TurboConfigurationProperties.html">TurboConfigurationProperties</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
@@ -1803,7 +1839,7 @@
 <h3 id="_micronaut_views_velocity_config_properties">Micronaut Views Velocity Config Properties</h3>
 <a id="io.micronaut.views.velocity.VelocityViewsRendererConfigurationProperties" href="#io.micronaut.views.velocity.VelocityViewsRendererConfigurationProperties">&#128279;</a>
 <table class="tableblock frame-all grid-all stretch">
-<caption class="title">Table 21. Configuration Properties for <a href="../api/io/micronaut/views/velocity/VelocityViewsRendererConfigurationProperties.html">VelocityViewsRendererConfigurationProperties</a></caption>
+<caption class="title">Table 22. Configuration Properties for <a href="../api/io/micronaut/views/velocity/VelocityViewsRendererConfigurationProperties.html">VelocityViewsRendererConfigurationProperties</a></caption>
 <colgroup>
 <col style="width: 25%;">
 <col style="width: 25%;">
