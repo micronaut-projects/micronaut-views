@@ -18,14 +18,18 @@ package io.micronaut.views.http;
 import io.micronaut.core.annotation.AnnotationMetadata;
 import io.micronaut.core.annotation.AnnotationValue;
 import io.micronaut.core.annotation.Internal;
+import io.micronaut.core.io.buffer.ReferenceCounted;
 import io.micronaut.core.type.Argument;
 import io.micronaut.http.HttpAttributes;
+import io.micronaut.http.HttpMethod;
 import io.micronaut.http.HttpRequest;
 import io.micronaut.http.HttpResponse;
 import io.micronaut.http.MediaType;
+import io.micronaut.http.body.BodyElements;
 import io.micronaut.http.annotation.Produces;
 import io.micronaut.views.ModelAndView;
 import io.micronaut.views.View;
+import io.micronaut.web.router.RouteAttributes;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -46,6 +50,7 @@ import java.util.function.Supplier;
 final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<ModelAndView<?>> {
 
     private static final MediaType UTF8_HTML = new MediaType(MediaType.TEXT_HTML, Map.of(MediaType.CHARSET_PARAMETER, "UTF-8"));
+
     private static final int ORDER = 30;
 
     @Override
@@ -54,7 +59,7 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
         if (response == null) {
             return Optional.empty();
         }
-        Object body = response.body();
+        Object body = model(request, response);
         if (body instanceof ModelAndView<?> modelAndView) {
             return Optional.of(new ResponseBodySwap<>(modelAndView, MediaType.TEXT_HTML));
         }
@@ -63,6 +68,29 @@ final class ModelAndViewResponseBodySwapper implements ResponseBodySwapper<Model
                 .flatMap(route -> route.findAnnotation(View.class))
                 .map(ann -> modelAndViewOf(ann, body))
                 .map(m -> new ResponseBodySwap<>(m, mediaType.map(MediaType::toString).orElse(MediaType.TEXT_HTML)));
+    }
+
+    /**
+     * What the route returned. For a HEAD request the server has taken it off the response by now, since no body is
+     * sent, and keeps it in an attribute: a view that is resolved for such a response is given it as its model all
+     * the same, so that a server that writes the body of a HEAD response for the sake of its headers, as Micronaut
+     * does from 5.3 for the length of the content, renders the view as it does for a GET, and not without its model.
+     * A body the server has let go of is no model for that view and must not be read: one that counts its
+     * references, such as a buffer, was released before it was kept, and a body of elements was closed, or is being.
+     */
+    private static @Nullable Object model(@NonNull HttpRequest<?> request, @NonNull HttpResponse<?> response) {
+        Object body = response.body();
+        if (body == null && request.getMethod() == HttpMethod.HEAD) {
+            return RouteAttributes.getHeadBody(response)
+                .filter(kept -> !wasDiscarded(kept))
+                .orElse(null);
+        }
+        return body;
+    }
+
+    private static boolean wasDiscarded(Object kept) {
+        return kept instanceof ReferenceCounted
+            || kept instanceof BodyElements<?>;
     }
 
     private <T> ModelAndView<T> modelAndViewOf(@NonNull AnnotationValue<View> an, @Nullable T body) {
