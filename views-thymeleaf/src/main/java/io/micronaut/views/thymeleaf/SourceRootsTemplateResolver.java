@@ -17,7 +17,9 @@ package io.micronaut.views.thymeleaf;
 
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.views.ViewsSourceRoots;
+import org.jspecify.annotations.Nullable;
 import org.thymeleaf.IEngineConfiguration;
+import org.thymeleaf.exceptions.TemplateInputException;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 import org.thymeleaf.templateresource.FileTemplateResource;
 import org.thymeleaf.templateresource.ITemplateResource;
@@ -53,15 +55,47 @@ final class SourceRootsTemplateResolver extends ClassLoaderTemplateResolver {
                                                         String resourceName,
                                                         String characterEncoding,
                                                         Map<String, Object> templateResolutionAttributes) {
-        // the resource name is the prefix, the views folder, then the template and the suffix
-        String prefix = getPrefix();
-        if (prefix == null || resourceName.startsWith(prefix)) {
-            String relative = prefix == null ? resourceName : resourceName.substring(prefix.length());
+        String relative = relativeToPrefix(resourceName);
+        if (relative != null) {
+            if (ViewsSourceRoots.climbsOut(relative)) {
+                // neither a source root nor the class path is read above the views folder
+                throw new TemplateInputException("Template [" + template + "] is not in the views folder");
+            }
             Optional<Path> source = sourceRoots.resolve(relative, null);
             if (source.isPresent()) {
                 return new FileTemplateResource(source.get().toFile(), characterEncoding);
             }
         }
         return super.computeTemplateResource(configuration, ownerTemplate, template, resourceName, characterEncoding, templateResolutionAttributes);
+    }
+
+    /**
+     * Finds a template under the source roots where this resolver reads it: its resource name as the resolver
+     * computes it, with the suffix applied as the resolver applies it, such as {@code invoice.v2.html} for
+     * {@code invoice.v2}, whose extension is none Thymeleaf recognizes.
+     *
+     * @param template The template name
+     * @return The file, if a source root holds it
+     */
+    Optional<Path> findInSourceRoots(String template) {
+        String resourceName = computeResourceName(null, null, template, getPrefix(), getSuffix(), getForceSuffix(),
+            getTemplateAliases(), null);
+        String relative = relativeToPrefix(resourceName);
+        if (relative == null || ViewsSourceRoots.climbsOut(relative)) {
+            return Optional.empty();
+        }
+        return sourceRoots.resolve(relative, null);
+    }
+
+    /**
+     * @param resourceName A resource name: the prefix, which is the views folder, then the template and the suffix
+     * @return The name without the prefix, or null for a name that does not start with it
+     */
+    private @Nullable String relativeToPrefix(String resourceName) {
+        String prefix = getPrefix();
+        if (prefix == null) {
+            return resourceName;
+        }
+        return resourceName.startsWith(prefix) ? resourceName.substring(prefix.length()) : null;
     }
 }

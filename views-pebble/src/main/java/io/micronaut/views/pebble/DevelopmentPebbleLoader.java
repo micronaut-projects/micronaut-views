@@ -51,13 +51,34 @@ final class DevelopmentPebbleLoader extends PebbleLoader {
         this.sourceRoots = sourceRoots;
     }
 
+    /**
+     * Whether a template exists under a source root or on the class path. One that climbs above the views folder
+     * exists in neither.
+     *
+     * @param templateName The template name
+     * @return Whether it exists
+     */
     @Override
     public boolean resourceExists(String templateName) {
-        return sourceRoots.resolve(normalizeTemplateName(templateName), null).isPresent() || super.resourceExists(templateName);
+        String normalized = normalizeTemplateName(templateName);
+        if (ViewsSourceRoots.climbsOut(normalized)) {
+            return false;
+        }
+        return sourceRoots.resolve(normalized, null).isPresent() || super.resourceExists(templateName);
     }
 
+    /**
+     * Reads a template from a source root, or else from the class path. One that climbs above the views folder is
+     * read from neither.
+     *
+     * @param cacheKey The template name, as the cache key
+     * @return The reader
+     */
     @Override
     public Reader getReader(String cacheKey) {
+        if (ViewsSourceRoots.climbsOut(cacheKey)) {
+            throw new LoaderException(null, "Template [" + cacheKey + "] is not in the views folder");
+        }
         Optional<Path> source = sourceRoots.resolve(cacheKey, null);
         if (source.isPresent()) {
             try {

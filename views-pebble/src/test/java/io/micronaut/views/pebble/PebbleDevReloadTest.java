@@ -9,9 +9,12 @@ import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.client.HttpClient;
+import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.views.View;
 import org.junit.jupiter.api.Test;
+import io.pebbletemplates.pebble.PebbleEngine;
+import io.pebbletemplates.pebble.error.LoaderException;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -22,6 +25,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PebbleDevReloadTest {
@@ -62,6 +66,22 @@ class PebbleDevReloadTest {
             notify(context, List.of(layout), List.of(), false);
             String body = get(client, "/devreload/child");
             assertTrue(body.contains("second header") && body.contains("child"), body);
+        }
+    }
+
+    @Test
+    void inDevelopmentModeATemplateAboveTheViewsFolderIsReadNeitherFromASourceRootNorFromTheClassPath() {
+        // outside-views.html is at the root of the test class path, above the views folder
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(), List.of(), true);
+            assertFalse(context.getBean(PebbleViewsRenderer.class).exists("../outside-views"));
+            HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/outside"));
+            assertFalse(e.getResponse().getBody(String.class).orElse("").contains("outside the views folder"));
+            // nor does the loader read it, asked directly
+            PebbleEngine engine = context.getBean(PebbleEngine.class);
+            assertThrows(LoaderException.class, () -> engine.getTemplate("../outside-views"));
         }
     }
 
@@ -117,6 +137,12 @@ class PebbleDevReloadTest {
         @Get("/home")
         Map<String, Object> home() {
             return Map.of("loggedIn", true, "username", "sdelamo");
+        }
+
+        @View("../outside-views")
+        @Get("/outside")
+        Map<String, Object> outside() {
+            return Map.of();
         }
     }
 }
