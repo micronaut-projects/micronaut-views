@@ -16,6 +16,7 @@
 package io.micronaut.views;
 
 import io.micronaut.core.annotation.Experimental;
+import io.micronaut.core.annotation.Internal;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
@@ -70,6 +71,29 @@ public interface ViewsSourceRoots {
     @NonNull
     static ViewsSourceRoots none() {
         return NoViewsSourceRoots.INSTANCE;
+    }
+
+    /**
+     * Whether a view name climbs above the views folder, such as {@code ../application.yml}: an engine of
+     * development mode reads such a name neither from a source root nor from the class path.
+     *
+     * @param viewName The view name, relative to the views folder, with {@code /} or {@code \} between its segments
+     * @return Whether a {@code ..} segment leaves the views folder
+     */
+    @Internal
+    static boolean climbsOut(@NonNull String viewName) {
+        int depth = 0;
+        for (String segment : viewName.replace('\\', '/').split("/")) {
+            if (segment.equals("..")) {
+                depth--;
+                if (depth < 0) {
+                    return true;
+                }
+            } else if (!segment.isEmpty() && !segment.equals(".")) {
+                depth++;
+            }
+        }
+        return false;
     }
 
 }
