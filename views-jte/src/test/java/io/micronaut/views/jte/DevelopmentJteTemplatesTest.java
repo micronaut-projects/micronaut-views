@@ -14,12 +14,19 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -104,13 +111,16 @@ class DevelopmentJteTemplatesTest {
     }
 
     @Test
-    void aPlainRendererWithoutSourceRootsRendersThePrecompiledTemplates() {
+    void aPlainRendererWithoutSourceRootsRendersThePrecompiledTemplates() throws IOException {
         JteViewsRendererConfigurationProperties jte = new JteViewsRendererConfigurationProperties();
         DevelopmentPlainJteViewsRenderer<Object> renderer = new DevelopmentPlainJteViewsRenderer<>(
             new ViewsConfigurationProperties(), jte, ViewsSourceRoots.none(), null);
 
         assertNull(renderer.templates());
         assertEquals(DevelopmentJteTemplates.WATCHED_EXTENSIONS, renderer.extensions());
+        // a precompiled template of the test fixtures
+        assertTrue(renderer.exists("tim"));
+        assertEquals("username: <span>sdelamo</span>", write(renderer.render("tim", Map.of("username", "sdelamo"), null)));
         assertFalse(renderer.exists("missing"));
         // without source roots there is nothing to compile again
         renderer.reload(new ResourceChange(ResourceKind.VIEWS, List.of(), List.of(), List.of(), false));
@@ -183,6 +193,106 @@ class DevelopmentJteTemplatesTest {
         SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(roots, null, classPath(Map.of()));
 
         assertThrows(UncheckedIOException.class, () -> resolver.resolve("folder.jte"));
+    }
+
+    @Test
+    void aFileNamedAsTheViewsFolderIsNoSourceDirectoryAndTheJteDirectoryIsUsed() throws IOException {
+        Path src = project.resolve("src");
+        Files.createDirectories(src.resolve("main/resources"));
+        Files.writeString(src.resolve("main/resources/views"), "");
+        Path jte = Files.createDirectories(src.resolve("main/jte"));
+
+        assertEquals(Optional.of(jte), DevelopmentJteTemplates.findSourceDirectory(src, "views/"));
+    }
+
+    @Test
+    void theViewsFolderIsTheRootOfTheClassPathResolverWithoutItsSlashes() {
+        assertEquals("views", DevelopmentJteTemplates.resourceRoot("views/"));
+        assertEquals("views", DevelopmentJteTemplates.resourceRoot("/views/"));
+        assertEquals("templates/views", DevelopmentJteTemplates.resourceRoot("templates/views/"));
+        assertEquals("", DevelopmentJteTemplates.resourceRoot("/"));
+    }
+
+    @Test
+    void aTemplateOnlyInAJarOfTheClassPathIsCompiledFromThere() throws IOException {
+        Path jar = project.resolve("templates.jar");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new JarEntry("views/jarpage.jte"));
+            out.write("from the jar".getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, getClass().getClassLoader())) {
+            // the default views folder, views/
+            DevelopmentJteTemplates templates = new DevelopmentJteTemplates(new ViewsConfigurationProperties(),
+                new JteViewsRendererConfigurationProperties(), ContentType.Plain, classes,
+                roots(Files.createDirectories(project.resolve("roots"))), loader);
+
+            assertTrue(templates.exists("jarpage"));
+            assertEquals("from the jar", write(templates.render("jarpage", Map.of(), output -> output)));
+        }
+    }
+
+    @Test
+    void thePrecompiledTemplatesAreLoadedThroughTheApplicationsClassLoader() throws IOException {
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        DevelopmentJteTemplates templates;
+        // the thread creating the templates has a context class loader that does not see the application's classes
+        thread.setContextClassLoader(ClassLoader.getPlatformClassLoader());
+        try {
+            templates = new DevelopmentJteTemplates(new ViewsConfigurationProperties(), new JteViewsRendererConfigurationProperties(),
+                // the templates of the test fixtures are precompiled as HTML
+                ContentType.Html, classes, roots(Files.createDirectories(project.resolve("roots"))), getClass().getClassLoader());
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+
+        assertEquals("username: <span>sdelamo</span>", write(templates.render("tim", Map.of("username", "sdelamo"), output -> output)));
+        // rendered from its precompiled class: nothing was compiled at runtime
+        try (Stream<Path> files = Files.walk(classes)) {
+            assertEquals(List.of(), files.filter(Files::isRegularFile).toList());
+        }
+    }
+
+    @Test
+    void theDynamicSourceIsNeverReadAboveItsDirectory() throws IOException {
+        Path dynamic = Files.createDirectories(project.resolve("dynamic"));
+        Files.writeString(project.resolve("secret.jte"), "secret");
+        Path root = Files.createDirectories(project.resolve("roots"));
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(roots(root), dynamic, classPath(Map.of("../secret.jte", "secret")));
+
+        assertFalse(resolver.exists("../secret.jte"));
+        assertFalse(resolver.isSource("../secret.jte"));
+        assertNull(resolver.resolve("../secret.jte"));
+        assertEquals(0L, resolver.getLastModified("../secret.jte"));
+    }
+
+    @Test
+    void aTemplateOfTheDynamicSourceFollowsItsFileOnceAWatchedOverrideOfItWent() throws IOException {
+        Path root = Files.createDirectories(project.resolve("roots"));
+        Path dynamic = Files.createDirectories(project.resolve("dynamic"));
+        Path override = Files.writeString(root.resolve("page.jte"), "override");
+        Path fallback = Files.writeString(dynamic.resolve("page.jte"), "fallback one");
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(roots(root), dynamic, classPath(Map.of()));
+        resolver.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(override), List.of(), false));
+        long overridden = resolver.getLastModified("page.jte");
+        assertEquals("override", resolver.resolve("page.jte"));
+
+        Files.delete(override);
+        resolver.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(), List.of(override), false));
+        long removed = resolver.getLastModified("page.jte");
+        assertTrue(removed > overridden);
+        assertEquals("fallback one", resolver.resolve("page.jte"));
+        // unchanged while the file is
+        assertEquals(removed, resolver.getLastModified("page.jte"));
+
+        for (int edit = 2; edit <= 3; edit++) {
+            long before = resolver.getLastModified("page.jte");
+            Files.writeString(fallback, "fallback " + edit);
+            Files.setLastModifiedTime(fallback, FileTime.fromMillis(System.currentTimeMillis() + edit * 10_000L));
+            assertTrue(resolver.getLastModified("page.jte") > before, "edit " + edit + " is compiled again");
+            assertEquals("fallback " + edit, resolver.resolve("page.jte"));
+        }
     }
 
     private static String write(Writable writable) throws IOException {

@@ -16,7 +16,6 @@
 package io.micronaut.views.jte;
 
 import gg.jte.CodeResolver;
-import gg.jte.resolve.DirectoryCodeResolver;
 import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.views.ViewsSourceRoots;
@@ -52,9 +51,12 @@ import java.util.concurrent.atomic.AtomicLong;
 final class SourceRootsCodeResolver implements CodeResolver {
 
     private final ViewsSourceRoots sourceRoots;
-    private final @Nullable DirectoryCodeResolver dynamicSource;
+    private final @Nullable Path dynamicSource;
     private final CodeResolver classPath;
     private final Map<String, Long> stamps = new ConcurrentHashMap<>();
+    // the time of a file of the dynamic source directory when its stamp was last moved on: a template whose stamp a
+    // change moved, once it went from the source roots, follows the time of that file from then on
+    private final Map<String, Long> dynamicTimes = new ConcurrentHashMap<>();
     // jte recompiles a template when a stamp is later than the one it compiled with, so the stamps of changes
     // start after any time of a file, which the dynamic source directory still reports
     private final AtomicLong stamp = new AtomicLong(1L << 62);
@@ -66,7 +68,7 @@ final class SourceRootsCodeResolver implements CodeResolver {
      */
     SourceRootsCodeResolver(ViewsSourceRoots sourceRoots, @Nullable Path dynamicSource, CodeResolver classPath) {
         this.sourceRoots = sourceRoots;
-        this.dynamicSource = dynamicSource == null ? null : new DirectoryCodeResolver(dynamicSource);
+        this.dynamicSource = dynamicSource == null ? null : dynamicSource.toAbsolutePath().normalize();
         this.classPath = classPath;
     }
 
@@ -75,7 +77,10 @@ final class SourceRootsCodeResolver implements CodeResolver {
      * @return Whether the template is read from a source directory rather than the class path
      */
     boolean isSource(String name) {
-        return sourceRoots.resolve(name, null).isPresent() || (dynamicSource != null && dynamicSource.exists(name));
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return false;
+        }
+        return sourceRoots.resolve(name, null).isPresent() || dynamicFile(name).isPresent();
     }
 
     /**
@@ -109,7 +114,11 @@ final class SourceRootsCodeResolver implements CodeResolver {
 
     @Override
     public @Nullable String resolve(String name) {
-        Optional<Path> source = sourceRoots.resolve(name, null);
+        if (ViewsSourceRoots.climbsOut(name)) {
+            // neither a source directory nor the class path is read above the views folder
+            return null;
+        }
+        Optional<Path> source = sourceRoots.resolve(name, null).or(() -> dynamicFile(name));
         if (source.isPresent()) {
             try {
                 return Files.readString(source.get(), StandardCharsets.UTF_8);
@@ -117,21 +126,21 @@ final class SourceRootsCodeResolver implements CodeResolver {
                 throw new UncheckedIOException("Could not read template " + source.get(), e);
             }
         }
-        if (dynamicSource != null && dynamicSource.exists(name)) {
-            return dynamicSource.resolve(name);
-        }
         return classPath.resolve(name);
     }
 
     @Override
     public long getLastModified(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return 0L;
+        }
         if (sourceRoots.resolve(name, null).isPresent()) {
             return stamps.getOrDefault(name, 0L);
         }
-        if (dynamicSource != null && dynamicSource.exists(name)) {
-            // not watched: jte follows the time of the file, as the dynamic mode did, or a template that went from
-            // the source roots
-            return Math.max(stamps.getOrDefault(name, 0L), dynamicSource.getLastModified(name));
+        Optional<Path> dynamic = dynamicFile(name);
+        if (dynamic.isPresent()) {
+            // not watched: jte follows the time of the file, as the dynamic mode did
+            return dynamicLastModified(name, dynamic.get());
         }
         // a template that went from the source roots is compiled again from the class path
         return stamps.getOrDefault(name, 0L);
@@ -139,6 +148,61 @@ final class SourceRootsCodeResolver implements CodeResolver {
 
     @Override
     public boolean exists(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return false;
+        }
         return isSource(name) || classPath.exists(name);
+    }
+
+    /**
+     * The last modification of a template of the dynamic source directory: the time of its file, unless a change
+     * moved its stamp past any time, as for a template that went from the source roots. The stamp is then moved on
+     * whenever the time of the file changes, so that each edit of the file is compiled again.
+     *
+     * @param name The template name
+     * @param file Its file in the dynamic source directory
+     * @return The last modification
+     */
+    private long dynamicLastModified(String name, Path file) {
+        long time;
+        try {
+            time = Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            time = 0L;
+        }
+        Long moved = stamps.get(name);
+        if (moved == null) {
+            return time;
+        }
+        Long seen = dynamicTimes.put(name, time);
+        if (seen != null && seen != time) {
+            long next = stamp.incrementAndGet();
+            stamps.put(name, next);
+            return next;
+        }
+        return moved;
+    }
+
+    /**
+     * A template of the dynamic source directory: never one above it, whether named so or reached through a link out
+     * of it.
+     *
+     * @param name The template name
+     * @return Its file, if the directory holds it
+     */
+    private Optional<Path> dynamicFile(String name) {
+        Path root = dynamicSource;
+        if (root == null || ViewsSourceRoots.climbsOut(name)) {
+            return Optional.empty();
+        }
+        Path file = root.resolve(name).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return file.toRealPath().startsWith(root.toRealPath()) ? Optional.of(file) : Optional.empty();
+        } catch (IOException e) {
+            return Optional.empty();
+        }
     }
 }
