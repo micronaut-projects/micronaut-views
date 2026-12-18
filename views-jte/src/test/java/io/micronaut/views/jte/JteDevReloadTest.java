@@ -156,6 +156,22 @@ class JteDevReloadTest {
             notify(context, List.of(source), List.of(), false);
             String moved = get(client, "/devreload/page");
             assertTrue(moved.contains("source Sergio"), moved);
+
+            // the override goes: the dynamic source is read again
+            Files.delete(source);
+            notify(context, List.of(), List.of(source), false);
+            String back = get(client, "/devreload/page");
+            assertTrue(back.contains("dynamic Sergio"), back);
+
+            // and each later edit of its file is compiled, though the removal moved the stamp past any time
+            Files.writeString(page, "@param String name\n<p>edited ${name}</p>");
+            Files.setLastModifiedTime(page, FileTime.fromMillis(System.currentTimeMillis() + 10_000));
+            String edited = get(client, "/devreload/page");
+            assertTrue(edited.contains("edited Sergio"), edited);
+            Files.writeString(page, "@param String name\n<p>edited again ${name}</p>");
+            Files.setLastModifiedTime(page, FileTime.fromMillis(System.currentTimeMillis() + 20_000));
+            String again = get(client, "/devreload/page");
+            assertTrue(again.contains("edited again Sergio"), again);
         }
     }
 

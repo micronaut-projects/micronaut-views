@@ -37,7 +37,7 @@ class FreemarkerDevReloadTest {
     @Test
     void inDevelopmentModeAnEditedTemplateIsRenderedOnTheNextRequestWithoutARestart() throws IOException {
         Path page = write("devreload/page.ftl", "<p>one ${name}</p>");
-        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties());
              HttpClient client = HttpClient.create(server.getURL())) {
             ApplicationContext context = server.getApplicationContext();
             notify(context, List.of(page), List.of(), true);
@@ -55,7 +55,7 @@ class FreemarkerDevReloadTest {
     void inDevelopmentModeAnEditedIncludeOfAnotherExtensionIsSeenByThePagesThatIncludeIt() throws IOException {
         Path header = write("devreload/header.ftlh", "<header>first header</header>");
         Path child = write("devreload/child.ftl", "<#include \"header.ftlh\"><p>child</p>");
-        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties());
              HttpClient client = HttpClient.create(server.getURL())) {
             ApplicationContext context = server.getApplicationContext();
             notify(context, List.of(header, child), List.of(), true);
@@ -70,7 +70,7 @@ class FreemarkerDevReloadTest {
 
     @Test
     void inDevelopmentModeATemplateAddedToASourceRootIsFoundAndOneRemovedIsNot() throws IOException {
-        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties());
              HttpClient client = HttpClient.create(server.getURL())) {
             ApplicationContext context = server.getApplicationContext();
             notify(context, List.of(), List.of(), true);
@@ -106,6 +106,16 @@ class FreemarkerDevReloadTest {
             notify(context, List.of(home), List.of(), false);
             assertEquals(before, get(client, "/devreload/home"));
         }
+    }
+
+    /**
+     * Development mode, with an update delay longer than any test: FreeMarker would otherwise read an edited file
+     * of its own once the delay passed, so that an edit seen after the change could be its doing rather than the
+     * cache being cleared.
+     */
+    private static Map<String, Object> devProperties() {
+        return Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC,
+            "micronaut.views.freemarker.settings.template-update-delay", "3600s");
     }
 
     private Path write(String name, String content) throws IOException {
