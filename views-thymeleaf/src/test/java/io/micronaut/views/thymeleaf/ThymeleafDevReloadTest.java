@@ -9,21 +9,27 @@ import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.http.annotation.Controller;
 import io.micronaut.http.annotation.Get;
 import io.micronaut.http.client.HttpClient;
+import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import io.micronaut.runtime.server.EmbeddedServer;
 import io.micronaut.views.ReloadableViewsRenderer;
 import io.micronaut.views.View;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.thymeleaf.TemplateEngine;
+import org.thymeleaf.context.Context;
+import org.thymeleaf.exceptions.TemplateInputException;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ThymeleafDevReloadTest {
@@ -66,6 +72,74 @@ class ThymeleafDevReloadTest {
             Files.writeString(layout, "<div th:fragment=\"banner\">second banner</div>");
             notify(context, List.of(layout), List.of(), false);
             assertTrue(get(client, "/devreload/layout-page").contains("second banner"));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeAViewExistsWhereTheResolverReadsIt() throws IOException {
+        // .v2 is no extension Thymeleaf recognizes: it reads invoice.v2.html
+        Path unread = write("devreload/invoice.v2", "<p>never read</p>");
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(unread), List.of(), true);
+            ThymeleafViewsRenderer<?> renderer = context.getBean(ThymeleafViewsRenderer.class);
+            assertFalse(renderer.exists("devreload/invoice.v2"));
+            assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/invoice"));
+
+            Path read = write("devreload/invoice.v2.html", "<p>invoice two</p>");
+            notify(context, List.of(read), List.of(), false);
+            assertTrue(renderer.exists("devreload/invoice.v2"));
+            assertTrue(get(client, "/devreload/invoice").contains("invoice two"));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeAViewOnlyOnTheClassPathExistsWhereTheResolverReadsIt() {
+        // devreload/classpath-only.xml is a test resource, in no source root: the resolver reads it as it is named
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(), List.of(), true);
+            ThymeleafViewsRenderer<?> renderer = context.getBean(ThymeleafViewsRenderer.class);
+            assertTrue(renderer.exists("devreload/classpath-only.xml"));
+            assertFalse(renderer.exists("devreload/classpath-only"));
+            assertTrue(get(client, "/devreload/classpath-only").contains("<name>Sergio</name>"));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeAViewAboveTheViewsFolderIsReadNeitherFromASourceRootNorFromTheClassPath() throws IOException {
+        // outside-views.html is at the root of the test class path, above the views folder
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(), List.of(), true);
+            assertFalse(context.getBean(ThymeleafViewsRenderer.class).exists("../outside-views"));
+            HttpClientResponseException e = assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/outside"));
+            assertFalse(e.getResponse().getBody(String.class).orElse("").contains("outside the views folder"));
+            // nor does the resolver read it, asked directly
+            TemplateEngine engine = context.getBean(TemplateEngine.class);
+            assertThrows(TemplateInputException.class, () -> engine.process("../outside-views", new Context(Locale.ENGLISH)));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeAForcedSuffixWithNoExtensionWatchesEveryViewsFile() throws IOException {
+        Path page = write("devreload/page-view", "<p th:text=\"'one ' + ${name}\"></p>");
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC,
+                "micronaut.views.thymeleaf.force-suffix", true, "micronaut.views.thymeleaf.suffix", "-view"));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            assertEquals(Set.of(), ((ReloadableViewsRenderer<?, ?>) context.getBean(ThymeleafViewsRenderer.class)).extensions());
+            notify(context, List.of(page), List.of(), true);
+            assertTrue(get(client, "/devreload/page").contains("one Sergio"));
+
+            // cached until the change arrives, which the renderer's watch selects
+            Files.writeString(page, "<p th:text=\"'two ' + ${name}\"></p>");
+            assertTrue(get(client, "/devreload/page").contains("one Sergio"));
+            notify(context, List.of(page), List.of(), false);
+            assertTrue(get(client, "/devreload/page").contains("two Sergio"));
         }
     }
 
@@ -136,6 +210,24 @@ class ThymeleafDevReloadTest {
         @Get("/home")
         Map<String, Object> home() {
             return Map.of("loggedIn", true, "username", "sdelamo");
+        }
+
+        @View("devreload/invoice.v2")
+        @Get("/invoice")
+        Map<String, Object> invoice() {
+            return Map.of();
+        }
+
+        @View("devreload/classpath-only.xml")
+        @Get("/classpath-only")
+        Map<String, Object> classpathOnly() {
+            return Map.of("name", "Sergio");
+        }
+
+        @View("../outside-views")
+        @Get("/outside")
+        Map<String, Object> outside() {
+            return Map.of();
         }
     }
 }

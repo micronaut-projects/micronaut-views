@@ -66,17 +66,34 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
         this.sourceRoots = sourceRoots;
     }
 
+    /**
+     * Whether the view exists where the resolver reads it. The resolver of development mode computes the resource
+     * name, suffix rules included, and reads it under a source root, then on the class path: {@code layout.xml} is
+     * {@code views/layout.xml} in both. A view that climbs above the views folder exists in neither. Another
+     * resolver is asked as in production.
+     *
+     * @param viewName The view name
+     * @return Whether the view exists
+     */
     @Override
     public boolean exists(@NonNull String viewName) {
-        if (sourceRoots.isEnabled() && existsInSourceRoots(resolveTemplate(viewName).templateName())) {
-            return true;
+        String templateName = resolveTemplate(viewName).templateName();
+        if (ViewsSourceRoots.climbsOut(templateName)) {
+            return false;
+        }
+        if (templateResolver instanceof SourceRootsTemplateResolver resolver) {
+            if (sourceRoots.isEnabled() && resolver.findInSourceRoots(templateName).isPresent()) {
+                return true;
+            }
+            return resourceLoader.getResource(resolver.resourceName(templateName)).isPresent();
         }
         return super.exists(viewName);
     }
 
     /**
      * The extension of the configured suffix when the resolver forces it. Otherwise a template named with an
-     * extension of its own, such as {@code layout.xml}, is read as it is named, so every views file is watched.
+     * extension of its own, such as {@code layout.xml}, is read as it is named, and a suffix with no extension, such
+     * as {@code -view}, names no extension to watch: every views file is watched.
      *
      * @return The extensions, or none to watch every views file
      */
@@ -87,7 +104,10 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
             return Set.of();
         }
         int dot = suffix.lastIndexOf('.');
-        String extension = dot < 0 ? suffix : suffix.substring(dot + 1);
+        if (dot < 0) {
+            return Set.of();
+        }
+        String extension = suffix.substring(dot + 1);
         return extension.isEmpty() ? Set.of() : Set.of(extension);
     }
 
@@ -101,22 +121,4 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
         engine.clearTemplateCache();
     }
 
-    private boolean existsInSourceRoots(String templateName) {
-        // as the resolver names it: a template named with an extension of its own is read as it is named unless the
-        // suffix is forced
-        if (!templateResolver.getForceSuffix() && hasExtension(templateName) && sourceRoots.resolve(templateName, null).isPresent()) {
-            return true;
-        }
-        return sourceRoots.resolve(templateName, templateResolver.getSuffix()).isPresent();
-    }
-
-    /**
-     * Whether the file a template names has an extension: a dot after the first character of its last segment, so
-     * that a hidden file such as .header has none.
-     */
-    private static boolean hasExtension(String templateName) {
-        String file = templateName.substring(templateName.lastIndexOf('/') + 1);
-        int dot = file.indexOf('.');
-        return dot >= 1;
-    }
 }

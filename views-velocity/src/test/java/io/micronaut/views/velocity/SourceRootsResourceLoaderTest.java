@@ -125,6 +125,33 @@ class SourceRootsResourceLoaderTest {
         }
     }
 
+    @Test
+    void aTemplateOfTheSourceRootsIsReadFromThereWhenTheViewsFolderIsTheRoot() throws IOException {
+        Files.writeString(root.resolve("page.vm"), "source");
+        try (URLClassLoader classLoader = classLoader()) {
+            SourceRootsResourceLoader loader = new SourceRootsResourceLoader("/", roots(root, false), classLoader);
+
+            assertEquals("source", read(loader.getResourceReader("/page.vm", "UTF-8")));
+            assertEquals("source", read(loader.getResourceReader("page.vm", "UTF-8")));
+            assertTrue(loader.resourceExists("/page.vm"));
+        }
+    }
+
+    @Test
+    void theViewsFolderIsThePrefixOfItsTemplateNames() throws IOException {
+        assertEquals("", SourceRootsResourceLoader.prefix("/"));
+        assertEquals("", SourceRootsResourceLoader.prefix(""));
+        assertEquals("views/", SourceRootsResourceLoader.prefix("views"));
+        assertEquals("views/", SourceRootsResourceLoader.prefix("/views/"));
+        assertEquals("app/views/", SourceRootsResourceLoader.prefix("app/views"));
+        // a sibling folder whose name starts with the views folder's is not the views folder
+        Files.writeString(root.resolve("page.vm"), "source");
+        try (URLClassLoader classLoader = classLoader()) {
+            SourceRootsResourceLoader loader = new SourceRootsResourceLoader("views", roots(root, false), classLoader);
+            assertFalse(loader.resourceExists("viewsother/page.vm"));
+        }
+    }
+
     /**
      * @param root The source root
      * @param anyName Whether the roots resolve any name, whether or not the root has the file
