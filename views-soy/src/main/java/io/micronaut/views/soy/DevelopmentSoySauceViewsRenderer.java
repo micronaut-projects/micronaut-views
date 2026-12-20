@@ -245,28 +245,37 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      */
     private static String withoutComments(String source) {
         StringBuilder code = new StringBuilder(source.length());
-        int length = source.length();
         int i = 0;
-        while (i < length) {
-            char c = source.charAt(i);
-            if (c == '/' && i + 1 < length) {
-                char next = source.charAt(i + 1);
-                if (next == '*') {
-                    int end = source.indexOf("*/", i + 2);
-                    i = end < 0 ? length : end + 2;
-                    code.append(' ');
-                    continue;
-                }
-                if (next == '/' && (i == 0 || Character.isWhitespace(source.charAt(i - 1)))) {
-                    int end = source.indexOf('\n', i);
-                    i = end < 0 ? length : end;
-                    continue;
-                }
+        while (i < source.length()) {
+            int end = commentEnd(source, i);
+            if (end < 0) {
+                code.append(source.charAt(i));
+                i++;
+            } else {
+                code.append(' ');
+                i = end;
             }
-            code.append(c);
-            i++;
         }
         return code.toString();
+    }
+
+    /**
+     * @param source The text of a Soy file
+     * @param start A position in it, outside any comment
+     * @return Where the comment opening at the position ends, past a block comment and before the line break of a
+     * line comment, or -1 when none opens there
+     */
+    private static int commentEnd(String source, int start) {
+        if (source.startsWith("/*", start)) {
+            int end = source.indexOf("*/", start + 2);
+            return end < 0 ? source.length() : end + 2;
+        }
+        boolean lineStart = start == 0 || Character.isWhitespace(source.charAt(start - 1));
+        if (lineStart && source.startsWith("//", start)) {
+            int end = source.indexOf('\n', start);
+            return end < 0 ? source.length() : end;
+        }
+        return -1;
     }
 
     private SoySauce compile() {
