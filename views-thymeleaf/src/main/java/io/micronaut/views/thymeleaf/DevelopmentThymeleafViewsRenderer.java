@@ -67,9 +67,10 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
     }
 
     /**
-     * Whether the view exists where the resolver reads it: under a source root when the resolver is the one of
-     * development mode, which computes the file name, and otherwise on the class path. A view that climbs above the
-     * views folder exists in neither.
+     * Whether the view exists where the resolver reads it. The resolver of development mode computes the resource
+     * name, suffix rules included, and reads it under a source root, then on the class path: {@code layout.xml} is
+     * {@code views/layout.xml} in both. A view that climbs above the views folder exists in neither. Another
+     * resolver is asked as in production.
      *
      * @param viewName The view name
      * @return Whether the view exists
@@ -80,9 +81,11 @@ final class DevelopmentThymeleafViewsRenderer<T> extends ThymeleafViewsRenderer<
         if (ViewsSourceRoots.climbsOut(templateName)) {
             return false;
         }
-        if (sourceRoots.isEnabled() && templateResolver instanceof SourceRootsTemplateResolver resolver
-            && resolver.findInSourceRoots(templateName).isPresent()) {
-            return true;
+        if (templateResolver instanceof SourceRootsTemplateResolver resolver) {
+            if (sourceRoots.isEnabled() && resolver.findInSourceRoots(templateName).isPresent()) {
+                return true;
+            }
+            return resourceLoader.getResource(resolver.resourceName(templateName)).isPresent();
         }
         return super.exists(viewName);
     }
