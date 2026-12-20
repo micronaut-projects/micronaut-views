@@ -74,14 +74,6 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      * {@code {namespace sample.pages}}.
      */
     private static final Pattern NAMESPACE = Pattern.compile("^[ \\t]*\\{namespace\\s+([A-Za-z_][\\w.]*)", Pattern.MULTILINE);
-    /**
-     * A Soy block comment, from slash-star to star-slash, documentation comments included.
-     */
-    private static final Pattern BLOCK_COMMENT = Pattern.compile("/\\*.*?\\*/", Pattern.DOTALL);
-    /**
-     * A Soy line comment: {@code //} at the start of a line or after white space, to the end of the line.
-     */
-    private static final Pattern LINE_COMMENT = Pattern.compile("(^|[ \\t])//[^\\n]*", Pattern.MULTILINE);
 
     private final SoyTemplateSources templateSources;
     private final boolean precompiled;
@@ -238,9 +230,43 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      * @return The namespace its {@code namespace} command declares, outside comments, if it has one
      */
     static Optional<String> declaredNamespace(String source) {
-        String code = LINE_COMMENT.matcher(BLOCK_COMMENT.matcher(source).replaceAll(" ")).replaceAll("$1");
-        Matcher matcher = NAMESPACE.matcher(code);
+        Matcher matcher = NAMESPACE.matcher(withoutComments(source));
         return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+    }
+
+    /**
+     * The text of a Soy file without its comments, read in source order, so that whichever comment opens first
+     * decides how far it runs: a block comment, from slash-star to star-slash, documentation comments included, and
+     * a line comment, {@code //} at the start of a line or after white space, to the end of the line. A slash-star
+     * inside a line comment opens no block comment. A comment leaves a space, and a line comment its line break.
+     *
+     * @param source The text of a Soy file
+     * @return The text without comments
+     */
+    private static String withoutComments(String source) {
+        StringBuilder code = new StringBuilder(source.length());
+        int length = source.length();
+        int i = 0;
+        while (i < length) {
+            char c = source.charAt(i);
+            if (c == '/' && i + 1 < length) {
+                char next = source.charAt(i + 1);
+                if (next == '*') {
+                    int end = source.indexOf("*/", i + 2);
+                    i = end < 0 ? length : end + 2;
+                    code.append(' ');
+                    continue;
+                }
+                if (next == '/' && (i == 0 || Character.isWhitespace(source.charAt(i - 1)))) {
+                    int end = source.indexOf('\n', i);
+                    i = end < 0 ? length : end;
+                    continue;
+                }
+            }
+            code.append(c);
+            i++;
+        }
+        return code.toString();
     }
 
     private SoySauce compile() {

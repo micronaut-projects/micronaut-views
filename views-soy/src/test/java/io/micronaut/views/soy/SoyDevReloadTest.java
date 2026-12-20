@@ -153,8 +153,10 @@ class SoyDevReloadTest {
             SoySauceViewsRenderer<?> soy = context.getBean(SoySauceViewsRenderer.class);
 
             // a leading comment shows a namespace command, before the file's own, and the file stops compiling
-            Files.writeString(page, "/**\n * Usage: {namespace example}\n */\n// {namespace commented}\n"
-                + PAGE.formatted("one") + "{template added}\n  {$undeclared}\n{/template}\n");
+            // a line comment holding a slash-star, and a documentation comment below the namespace command
+            Files.writeString(page, "/**\n * Usage: {namespace example}\n */\n// {namespace commented}\n// Generated from templates/*.soy\n"
+                + PAGE.formatted("one").replace("{template page}", "/** The page. */\n{template page}")
+                + "{template added}\n  {$undeclared}\n{/template}\n");
             notify(context, List.of(page), false);
             assertTrue(soy.exists("devreload.added"));
             assertFalse(soy.exists("example.page"));
@@ -169,6 +171,12 @@ class SoyDevReloadTest {
             "/** {namespace example} */\n/*\n{namespace block}\n*/\n  // {namespace line}\n{namespace real requirecss=\"a\"}\n"));
         assertEquals(Optional.of("real"), DevelopmentSoySauceViewsRenderer.declaredNamespace("{namespace real} // {namespace after}\n"));
         assertEquals(Optional.empty(), DevelopmentSoySauceViewsRenderer.declaredNamespace("// {namespace only}\n"));
+        // a slash-star inside a line comment opens no block comment
+        assertEquals(Optional.of("pages"), DevelopmentSoySauceViewsRenderer.declaredNamespace(
+            "// Generated from templates/*.soy\n{namespace pages}\n\n/** A page. */\n{template page}\n{/template}\n"));
+        // a double slash with no white space before it, as in a URL, opens no line comment
+        assertEquals(Optional.of("pages"), DevelopmentSoySauceViewsRenderer.declaredNamespace(
+            "/* see https://example.com/docs */\n{namespace pages}\n"));
     }
 
     @Test
