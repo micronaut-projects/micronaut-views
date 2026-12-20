@@ -86,7 +86,10 @@ final class DevelopmentJteTemplates {
         Path dynamicSource = jteViewsRendererConfiguration.isDynamic() || jteViewsRendererConfiguration.getDynamicSourcePath() != null
             ? findDynamicSourceDirectory(jteViewsRendererConfiguration, folder).orElse(null)
             : null;
-        CodeResolver classPath = classLoader != null ? new ResourceCodeResolver(folder, classLoader) : new ResourceCodeResolver(folder);
+        // jte separates the root from the template name itself: views/ would look up views//home.jte, which a jar does
+        // not have
+        String root = resourceRoot(folder);
+        CodeResolver classPath = classLoader != null ? new ResourceCodeResolver(root, classLoader) : new ResourceCodeResolver(root);
         SourceRootsCodeResolver sourceResolver = new SourceRootsCodeResolver(sourceRoots, dynamicSource, classPath);
         TemplateEngine sourceEngine = classLoader != null
             ? TemplateEngine.create(sourceResolver, classDirectory, contentType, classLoader)
@@ -94,7 +97,45 @@ final class DevelopmentJteTemplates {
         sourceEngine.setBinaryStaticContent(jteViewsRendererConfiguration.isBinaryStaticContent());
         sourceTemplates = new SourceTemplates(sourceEngine, sourceResolver);
         LOGGER.info("Development mode: compiling the views of the source roots at runtime into {}, and using the precompiled views otherwise.", classDirectory);
-        precompiled = TemplateEngine.createPrecompiled(contentType);
+        precompiled = createPrecompiled(contentType, classLoader);
+    }
+
+    /**
+     * The engine of the precompiled templates, which loads them through the application's class loader. jte loads
+     * precompiled templates through the context class loader of the thread that creates the engine, whatever loader
+     * it is given, so the application's is made the context class loader while the engine is created.
+     *
+     * @param contentType The content type
+     * @param classLoader The application's class loader, or null for the context class loader
+     * @return The engine
+     */
+    private static TemplateEngine createPrecompiled(ContentType contentType, @Nullable ClassLoader classLoader) {
+        if (classLoader == null) {
+            return TemplateEngine.createPrecompiled(contentType);
+        }
+        Thread thread = Thread.currentThread();
+        ClassLoader previous = thread.getContextClassLoader();
+        thread.setContextClassLoader(classLoader);
+        try {
+            return TemplateEngine.createPrecompiled(contentType);
+        } finally {
+            thread.setContextClassLoader(previous);
+        }
+    }
+
+    /**
+     * @param folder The views folder, such as {@code views/} or {@code /views}
+     * @return The folder without a slash at either end, such as {@code views}, the root of a {@link ResourceCodeResolver}
+     */
+    static String resourceRoot(String folder) {
+        String root = folder.replace('\\', '/');
+        while (root.startsWith("/")) {
+            root = root.substring(1);
+        }
+        while (root.endsWith("/")) {
+            root = root.substring(0, root.length() - 1);
+        }
+        return root;
     }
 
     /**
@@ -192,8 +233,9 @@ final class DevelopmentJteTemplates {
 
     private static Optional<Path> findSingle(Path src, String name, UnaryOperator<Path> mapping) throws IOException {
         try (Stream<Path> search = Files.find(src, 2, (path, attributes) -> path.endsWith(name) && attributes.isDirectory())) {
+            // a regular file named as the views folder is no source directory
             List<Path> found = search.map(mapping)
-                .filter(Files::exists)
+                .filter(Files::isDirectory)
                 .toList();
             return found.size() == 1 ? Optional.of(found.get(0)) : Optional.empty();
         }
