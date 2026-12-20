@@ -89,6 +89,25 @@ final class ReactJSSourcesWatch {
         if (directory == null || name == null || !fileWatchers.isPresent()) {
             return null;
         }
-        return fileWatchers.get().directory(directory).recursive(false).include(name.toString()).watch(listener::accept);
+        return fileWatchers.get().directory(directory).recursive(false).include(literalGlob(name.toString())).watch(listener::accept);
+    }
+
+    /**
+     * A glob that matches a file name and nothing else: an include is a glob, in which a bundle named
+     * {@code ssr[1].mjs} would match {@code ssr1.mjs} but not itself.
+     *
+     * @param name The file name
+     * @return The name with each character special to a glob escaped
+     */
+    static String literalGlob(String name) {
+        StringBuilder glob = new StringBuilder(name.length() + 4);
+        for (int i = 0; i < name.length(); i++) {
+            char c = name.charAt(i);
+            if ("\\*?[]{},".indexOf(c) >= 0) {
+                glob.append('\\');
+            }
+            glob.append(c);
+        }
+        return glob.toString();
     }
 }

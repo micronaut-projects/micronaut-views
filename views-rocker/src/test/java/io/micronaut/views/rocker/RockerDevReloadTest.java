@@ -74,6 +74,41 @@ class RockerDevReloadTest {
     }
 
     @Test
+    void inDevelopmentModeATemplateDeletedBeforeItIsRenderedIsNotServedFromTheClassABuildGenerated() throws IOException {
+        // home has a class the build generated too
+        Path page = write("devreload/page.rocker.html", "@args (String name)\n<p>one @name</p>\n");
+        Path home = write("home.rocker.html", "@args (Boolean loggedIn, String username)\n<p>from the source root</p>\n");
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties(Map.of()));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(page, home), true);
+            // rendering page compiles home too, which is never looked up before it is deleted; the change reported
+            // is an edit of page only, so that only the compilation knows that home was under a source root
+            assertTrue(get(client, "/devreload/page").contains("one Sergio"));
+            Files.delete(home);
+            Files.writeString(page, "@args (String name)\n<p>two @name</p>\n");
+            notify(context, List.of(page), false);
+            assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/home"));
+            assertFalse(context.getBean(RockerViewsRenderer.class).exists("home"));
+            assertTrue(get(client, "/devreload/page").contains("two Sergio"));
+        }
+
+        // with nothing compiled yet, the report of the deletion is what tells
+        write("home.rocker.html", "@args (Boolean loggedIn, String username)\n<p>from the source root</p>\n");
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties(Map.of()));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(page, home), true);
+            // the renderer exists and watches, but has compiled nothing: a watch registered after the deletion would
+            // start from the files present, which no longer tell that home was there
+            context.getBean(RockerViewsRenderer.class);
+            Files.delete(home);
+            ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(), List.of(home), false));
+            assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/home"));
+        }
+    }
+
+    @Test
     void inDevelopmentModeATemplateCallingAnEditedTemplateRendersItsNewVersion() throws IOException {
         Path header = write("devreload/header.rocker.html", "<header>first header</header>\n");
         Path child = write("devreload/child.rocker.html", "@views.devreload.header.template()<p>child</p>\n");

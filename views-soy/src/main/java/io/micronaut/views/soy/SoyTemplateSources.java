@@ -32,6 +32,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Finds the Soy files of the views folder for a {@link SoyFileSetProvider}: in development mode under a
@@ -59,6 +61,12 @@ public final class SoyTemplateSources {
     private final ViewsSourceRoots sourceRoots;
     private final ClassPathResourceLoader resourceLoader;
     private final String folder;
+    /**
+     * The files of the source roots resolved since development mode last forgot them: those of the file set a
+     * provider builds, which name its namespaces when it does not compile. Outside development mode no file is
+     * resolved from a source root.
+     */
+    private final Set<Path> resolvedSources = ConcurrentHashMap.newKeySet();
 
     /**
      * @param viewsConfiguration The views configuration
@@ -80,6 +88,7 @@ public final class SoyTemplateSources {
     public @NonNull Optional<URL> resolve(@NonNull String path) {
         Optional<Path> source = sourceRoots.resolve(path, null);
         if (source.isPresent()) {
+            resolvedSources.add(source.get());
             try {
                 return Optional.of(source.get().toUri().toURL());
             } catch (MalformedURLException e) {
@@ -105,5 +114,19 @@ public final class SoyTemplateSources {
             builder.add(Resources.asCharSource(url, StandardCharsets.UTF_8), url.getPath());
         }
         return builder;
+    }
+
+    /**
+     * Forgets the files of the source roots resolved so far, before a file set is built again.
+     */
+    void forgetResolvedSources() {
+        resolvedSources.clear();
+    }
+
+    /**
+     * @return The files of the source roots resolved since they were last forgotten
+     */
+    Set<Path> resolvedSources() {
+        return Set.copyOf(resolvedSources);
     }
 }

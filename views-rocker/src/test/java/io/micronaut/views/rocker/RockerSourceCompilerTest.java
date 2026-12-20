@@ -27,7 +27,7 @@ class RockerSourceCompilerTest {
     Path root;
 
     @Test
-    void repeatedTemplateEditsDeleteTheCompilationsNoModelUsesAndKeepTheOneInUse() throws IOException, InterruptedException {
+    void repeatedTemplateEditsDeleteTheCompilationsNoModelUsesAndKeepTheOneInUse() throws IOException {
         Path page = root.resolve("page.rocker.html");
         Files.writeString(page, "<p>edit 0</p>\n");
         Path workDirectory;
@@ -38,41 +38,29 @@ class RockerSourceCompilerTest {
             assertNotNull(workDirectory);
             Path firstCompilation = workDirectory.resolve("1");
 
-            int edit = 1;
-            for (; edit <= 5; edit++) {
+            // compilations 2 to 6, each retiring the one before
+            for (int edit = 1; edit <= 5; edit++) {
                 assertEquals("<p>edit " + edit + "</p>", render(compiler, page, edit));
             }
-            // a compilation that fails loads nothing from its directory
+            // a compilation that fails, 7, loads nothing from its directory: it is deleted as soon as it is replaced
             Files.writeString(page, "@args (String name)\n<p>@name.noSuchMethod()</p>\n");
-            compiler.invalidate();
+            compiler.invalidate(List.of());
             assertThrows(ViewRenderingException.class, () -> compiler.model(PAGE));
-            Path failedCompilation = workDirectory.resolve(Integer.toString(edit + 1));
+            Path failedCompilation = workDirectory.resolve("7");
             assertTrue(Files.isDirectory(failedCompilation));
-
-            // the model in use, the compilation just replaced, which a collection has yet to find, and the current one
-            List<String> compilations = List.of();
-            for (int attempt = 0; attempt < 50; attempt++) {
-                System.gc();
-                Thread.sleep(20);
-                assertEquals("<p>edit " + edit + "</p>", render(compiler, page, edit));
-                edit++;
-                compilations = compilations(workDirectory);
-                if (compilations.size() <= 3) {
-                    break;
-                }
-            }
-            assertTrue(compilations.size() <= 3, "the retired compilations are deleted: " + compilations);
+            assertEquals("<p>edit 6</p>", render(compiler, page, 6));
             assertFalse(Files.exists(failedCompilation), "the failed compilation is deleted once replaced");
 
-            // with no further edit, a lookup deletes the compilation just replaced once a collection finds it
-            for (int attempt = 0; attempt < 50 && compilations.size() > 2; attempt++) {
-                System.gc();
-                Thread.sleep(20);
-                compiler.model(PAGE).orElseThrow();
-                compilations = compilations(workDirectory);
+            // the loaders of the compilations no model uses are collected, as they may be at any time: rather than
+            // wait for a collection, which an explicit GC only hints at, they are reported collected. The loader of
+            // the first is never, its model being in use. A lookup with no further edit deletes their directories.
+            for (int compilation = 2; compilation <= 6; compilation++) {
+                compiler.retiredLoaderCollected(workDirectory.resolve(Integer.toString(compilation)));
             }
-            assertEquals(2, compilations.size(), "an idle session reclaims the retired compilations: " + compilations);
-            assertTrue(Files.isDirectory(firstCompilation), "the compilation of a model in use is kept: " + compilations);
+            compiler.model(PAGE).orElseThrow();
+            assertEquals(List.of("1", "8"), compilations(workDirectory),
+                "the compilation of the model in use and the current one are kept");
+            assertTrue(Files.isDirectory(firstCompilation));
             assertEquals("<p>edit 0</p>", inUse.render().toString().trim());
         }
         assertFalse(Files.exists(workDirectory), "closing deletes every compilation");
@@ -80,7 +68,7 @@ class RockerSourceCompilerTest {
 
     private static String render(RockerSourceCompiler compiler, Path page, int edit) throws IOException {
         Files.writeString(page, "<p>edit " + edit + "</p>\n");
-        compiler.invalidate();
+        compiler.invalidate(List.of());
         return compiler.model(PAGE).orElseThrow().render().toString().trim();
     }
 

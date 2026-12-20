@@ -48,9 +48,17 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.AclEntry;
+import java.nio.file.attribute.AclEntryFlag;
+import java.nio.file.attribute.AclEntryPermission;
+import java.nio.file.attribute.AclEntryType;
+import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.nio.file.attribute.UserPrincipal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -58,6 +66,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
@@ -98,6 +107,10 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
      * How many changes were reported: a compilation started before the latest change is compiled again.
      */
     private final AtomicLong changes = new AtomicLong();
+    /**
+     * Every template a compilation found under a root, or whose removal from one was reported, as a template path.
+     */
+    private final Set<String> underSourceRoots = ConcurrentHashMap.newKeySet();
     private @Nullable Path workDirectory;
     private int compilations;
     private final AtomicReference<@Nullable Compiled> compiled = new AtomicReference<>();
@@ -150,8 +163,19 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
     }
 
     @Override
-    public void invalidate() {
+    public void invalidate(Collection<Path> removed) {
+        for (Path file : removed) {
+            Path name = file.getFileName();
+            if (name != null && name.toString().contains(ROCKER_MARKER)) {
+                templatePathOf(file).ifPresent(underSourceRoots::add);
+            }
+        }
         changes.incrementAndGet();
+    }
+
+    @Override
+    public boolean wasUnderSourceRoots(String templatePath) {
+        return underSourceRoots.contains(templatePath);
     }
 
     @Override
@@ -187,6 +211,7 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
 
     private Compiled compileTemplates(long reported) {
         Map<String, Path> sources = findTemplates();
+        underSourceRoots.addAll(sources.keySet());
         if (sources.isEmpty()) {
             return new Compiled(reported, Map.of(), classLoader, null, null);
         }
@@ -265,6 +290,32 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
             }
         }
         return templates;
+    }
+
+    /**
+     * The template path of a file under a root, such as {@code views/home.rocker.html}, gone or not: a removed file is
+     * compared with the roots as they are spelled and as they really are, since the file has no real path any more.
+     *
+     * @param file The file
+     * @return Its template path, if a root holds it
+     */
+    private Optional<String> templatePathOf(Path file) {
+        Path absolute = file.toAbsolutePath().normalize();
+        for (Path root : sourceRoots.roots()) {
+            List<Path> spellings = new ArrayList<>(2);
+            spellings.add(root.toAbsolutePath().normalize());
+            try {
+                spellings.add(root.toRealPath());
+            } catch (IOException e) {
+                // a root that is gone holds nothing
+            }
+            for (Path spelling : spellings) {
+                if (absolute.startsWith(spelling) && !absolute.equals(spelling)) {
+                    return Optional.of(folder + spelling.relativize(absolute).toString().replace(File.separatorChar, '/'));
+                }
+            }
+        }
+        return Optional.empty();
     }
 
     private @Nullable String javac(List<File> javaFiles, Path classDirectory) {
@@ -389,6 +440,20 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
     }
 
     /**
+     * Reports the loader of a retired compilation collected, as the collector does once no model of it is in use:
+     * the next lookup deletes its directory. Visible for testing, which cannot count on a collection.
+     *
+     * @param output The directory of the compilation
+     */
+    synchronized void retiredLoaderCollected(Path output) {
+        for (RetiredCompilation compilation : retired) {
+            if (compilation.output.equals(output)) {
+                compilation.enqueue();
+            }
+        }
+    }
+
+    /**
      * @return The directory the templates are compiled into, if any compiled yet: visible for testing
      */
     synchronized @Nullable Path workDirectory() {
@@ -403,21 +468,45 @@ final class RockerSourceCompiler implements SourceRootsTemplates {
      * @throws IOException If it cannot be created
      */
     private static Path createWorkDirectory() throws IOException {
-        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            return Files.createTempDirectory(WORK_DIRECTORY_PREFIX,
-                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        Set<String> views = FileSystems.getDefault().supportedFileAttributeViews();
+        FileAttribute<?> ownerOnly;
+        if (views.contains("posix")) {
+            ownerOnly = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------"));
+        } else if (views.contains("acl")) {
+            // Windows: the directory is created with an access list that lets its owner alone in, so that it is never
+            // open to others, even for a moment
+            ownerOnly = ownerOnlyAcl();
+        } else {
+            throw new IOException("The file system supports neither POSIX permissions nor access lists: the directory Rocker templates are compiled into cannot be restricted to its owner");
         }
-        // a file system without POSIX permissions, such as Windows', keeps the temporary directory under the user's
-        // own profile; each permission is still given to the owner only, as far as the file system lets it
-        Path directory = Files.createTempDirectory(WORK_DIRECTORY_PREFIX);
-        File file = directory.toFile();
-        boolean readable = file.setReadable(true, true);
-        boolean writable = file.setWritable(true, true);
-        boolean executable = file.setExecutable(true, true);
-        if (!readable || !writable || !executable) {
-            LOG.warn("Unable to restrict the Rocker template directory {} to its owner", directory);
-        }
-        return directory;
+        return Files.createTempDirectory(WORK_DIRECTORY_PREFIX, ownerOnly);
+    }
+
+    /**
+     * @return An access list that allows everything to the user running the application, and nothing to anyone else,
+     * inherited by what is created in the directory
+     * @throws IOException If the user cannot be looked up
+     */
+    private static FileAttribute<List<AclEntry>> ownerOnlyAcl() throws IOException {
+        UserPrincipal owner = FileSystems.getDefault().getUserPrincipalLookupService()
+            .lookupPrincipalByName(System.getProperty("user.name"));
+        List<AclEntry> acl = List.of(AclEntry.newBuilder()
+            .setType(AclEntryType.ALLOW)
+            .setPrincipal(owner)
+            .setPermissions(EnumSet.allOf(AclEntryPermission.class))
+            .setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
+            .build());
+        return new FileAttribute<>() {
+            @Override
+            public String name() {
+                return "acl:acl";
+            }
+
+            @Override
+            public List<AclEntry> value() {
+                return acl;
+            }
+        };
     }
 
     private static void delete(Path directory) {

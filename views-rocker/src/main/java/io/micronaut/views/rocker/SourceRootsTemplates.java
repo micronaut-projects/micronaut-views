@@ -18,6 +18,8 @@ package io.micronaut.views.rocker;
 import com.fizzed.rocker.RockerModel;
 import io.micronaut.core.annotation.Internal;
 
+import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Optional;
 
 /**
@@ -42,8 +44,19 @@ interface SourceRootsTemplates extends AutoCloseable {
 
     /**
      * Compiles the templates again on the next lookup.
+     *
+     * @param removed The files removed from the source roots
      */
-    void invalidate();
+    void invalidate(Collection<Path> removed);
+
+    /**
+     * Whether a template was under a source root: a compilation found it there, or its removal from there was
+     * reported. One that no root holds any more is not served from the class a build generated, which is stale.
+     *
+     * @param templatePath The template path, such as {@code views/home.rocker.html}
+     * @return Whether the template was under a source root
+     */
+    boolean wasUnderSourceRoots(String templatePath);
 
     @Override
     void close();

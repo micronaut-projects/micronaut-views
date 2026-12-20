@@ -57,7 +57,10 @@ final class LiveReloadBrowserRefresh implements ReactBrowserRefresh, Application
 
     @Override
     public void onApplicationEvent(ReactJSSourcesChangedEvent event) {
-        if (trigger.isEnabled() && sources.loadChanged(event.generation())) {
+        // the launcher reloads the page itself after a change under its roots of static files or templates, once
+        // the watches, and so this listener, were told: the bundle is loaded by then, and a reload here would be a
+        // second one
+        if (trigger.isEnabled() && sources.loadChanged(event.generation()) && !sources.refreshedByLauncher(event.generation())) {
             trigger.reload();
         }
     }

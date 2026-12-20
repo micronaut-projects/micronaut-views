@@ -78,7 +78,7 @@ final class DevelopmentRockerViewsRenderer<T, R> extends RockerViewsRenderer<T, 
         if (rockerEngine instanceof DevelopmentRockerEngine engine
             && (change.initial() || change.changed().stream().anyMatch(DevelopmentRockerViewsRenderer::isRockerTemplate)
                 || change.removed().stream().anyMatch(DevelopmentRockerViewsRenderer::isRockerTemplate))) {
-            engine.invalidate();
+            engine.invalidate(change.removed());
         }
     }
 

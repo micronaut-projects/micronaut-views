@@ -27,9 +27,9 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.nio.file.Path;
+import java.util.Collection;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 import static io.micronaut.views.ViewUtils.normalizeFile;
 
@@ -51,8 +51,6 @@ final class DevelopmentRockerEngine extends RockerEngine implements AutoCloseabl
     private final String extension;
     private final ClassLoader classLoader;
     private final @Nullable SourceRootsTemplates sourceRootsTemplates;
-    // the templates compiled from the source roots: one deleted there is not served from the class a build generated
-    private final Set<String> compiledFromSource = ConcurrentHashMap.newKeySet();
 
     /**
      * @param path The base path templates are stored under
@@ -95,10 +93,9 @@ final class DevelopmentRockerEngine extends RockerEngine implements AutoCloseabl
         if (sourceRootsTemplates != null) {
             Optional<RockerModel> model = sourceRootsTemplates.model(templatePath);
             if (model.isPresent()) {
-                compiledFromSource.add(templatePath);
                 return new BindableRockerModel(templatePath, model.get().getClass().getCanonicalName(), model.get());
             }
-            if (compiledFromSource.contains(templatePath)) {
+            if (sourceRootsTemplates.wasUnderSourceRoots(templatePath)) {
                 // deleted from the source roots: the class the last build generated is stale
                 throw new TemplateNotFoundException("Template " + templatePath + " was removed from the views source roots");
             }
@@ -108,10 +105,13 @@ final class DevelopmentRockerEngine extends RockerEngine implements AutoCloseabl
 
     /**
      * Compiles the templates of the views source roots again on the next render.
+     *
+     * @param removed The files removed from the source roots: a template among them is no longer served from the
+     * class a build generated
      */
-    void invalidate() {
+    void invalidate(Collection<Path> removed) {
         if (sourceRootsTemplates != null) {
-            sourceRootsTemplates.invalidate();
+            sourceRootsTemplates.invalidate(removed);
         }
     }
 

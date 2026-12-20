@@ -12,7 +12,9 @@ import io.micronaut.http.annotation.Get;
 import io.micronaut.http.client.HttpClient;
 import io.micronaut.http.client.exceptions.HttpClientResponseException;
 import io.micronaut.runtime.server.EmbeddedServer;
+import io.micronaut.core.io.Writable;
 import io.micronaut.views.ReloadableViewsRenderer;
+import io.micronaut.views.ViewsRenderer;
 import io.micronaut.views.View;
 import io.micronaut.views.ViewsSourceRoots;
 import jakarta.inject.Singleton;
@@ -73,9 +75,14 @@ class SoyDevReloadTest {
             Files.writeString(page, "{namespace devreload}\n{template page}\n  {if}\n{/template}\n");
             notify(context, List.of(page), false);
             assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/page"));
-            // a view the last compilation does not have exists while the file set does not compile, so that
-            // rendering it reports the compilation error rather than that it is missing
-            assertTrue(context.getBean(SoySauceViewsRenderer.class).exists("devreload.added"));
+            // a view of a Soy namespace the last compilation does not have exists while the file set does not
+            // compile, so that rendering it reports the compilation error rather than that it is missing
+            SoySauceViewsRenderer<?> soy = context.getBean(SoySauceViewsRenderer.class);
+            assertTrue(soy.exists("devreload.added"));
+            // a view of another renderer is still that renderer's, which the locator asks after Soy
+            assertFalse(soy.exists("other"));
+            assertFalse(soy.exists("unrelated.page"));
+            assertEquals("<p>from the other renderer</p>", get(client, "/devreload/other"));
 
             Files.writeString(page, PAGE.formatted("three"));
             notify(context, List.of(page), false);
@@ -88,6 +95,30 @@ class SoyDevReloadTest {
             Files.writeString(page, PAGE.formatted("four"));
             notify(context, List.of(page), false);
             assertTrue(get(client, "/devreload/page").contains("four Sergio"));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeAFileSetThatStopsCompilingBeforeAnyLookupStillOwnsItsNamespaces() throws IOException {
+        Path page = write("devreload.soy", PAGE.formatted("one"));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties());
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            // created, so that it watches, with no view looked up yet
+            SoySauceViewsRenderer<?> soy = context.getBean(SoySauceViewsRenderer.class);
+
+            // a Soy file of the source root the provider does not add is not part of the file set
+            write("unused.soy", "{namespace unused}\n{template page}\n  <p>unused</p>\n{/template}\n");
+            // a template is added with an error before any view was looked up
+            Files.writeString(page, PAGE.formatted("one") + "{template added}\n  {$undeclared}\n{/template}\n");
+            notify(context, List.of(page), false);
+            // the namespace of the file set that failed is Soy's, so that the error is reported for the new template
+            assertTrue(soy.exists("devreload.added"));
+            assertFalse(soy.exists("unrelated.page"));
+            assertFalse(soy.exists("unused.page"));
+            assertFalse(soy.exists("other"));
+            assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/page"));
+            assertEquals("<p>from the other renderer</p>", get(client, "/devreload/other"));
         }
     }
 
@@ -169,6 +200,34 @@ class SoyDevReloadTest {
         @Get("/home")
         Map<String, Object> home() {
             return Map.of("loggedIn", true, "username", "sdelamo");
+        }
+
+        @View("other")
+        @Get("/other")
+        Map<String, Object> other() {
+            return Map.of();
+        }
+    }
+
+    /**
+     * Another engine's renderer, with the view {@code other}. Having more type arguments than the Soy renderer, it
+     * is asked after it.
+     *
+     * @param <T> The model type
+     * @param <R> The request type
+     */
+    @Requires(property = "spec.name", value = SPEC)
+    @Singleton
+    static class OtherRenderer<T, R> implements ViewsRenderer<T, R> {
+
+        @Override
+        public Writable render(String viewName, T data, R request) {
+            return writer -> writer.write("<p>from the other renderer</p>");
+        }
+
+        @Override
+        public boolean exists(String viewName) {
+            return "other".equals(viewName);
         }
     }
 }

@@ -36,8 +36,18 @@ import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The Soy renderer of development mode: it compiles the file set again when a Soy file changes, and renders the
@@ -59,35 +69,51 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
 
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSoySauceViewsRenderer.class);
 
+    /**
+     * The {@code namespace} command of a Soy file, which comes before its templates, such as
+     * {@code {namespace sample.pages}}.
+     */
+    private static final Pattern NAMESPACE = Pattern.compile("\\{namespace\\s+([A-Za-z_][\\w.]*)");
+
+    private final SoyTemplateSources templateSources;
     private final boolean precompiled;
     /**
      * The latest templates that compiled, and the failure of the latest compilation, if it failed.
      */
     private final AtomicReference<Compilation> compilation;
+    /**
+     * The namespaces of the views found in a compilation, whose views are Soy's while the file set does not compile.
+     */
+    private final Set<String> namespaces = ConcurrentHashMap.newKeySet();
 
     /**
      * @param viewsConfiguration Views configuration properties.
      * @param cspConfiguration Content-Security-Policy configuration.
      * @param namingMapProvider Soy naming map provider
      * @param soyConfiguration   Soy configuration properties.
+     * @param templateSources    The Soy files of the views folder, whose files of the source roots a provider took name
+     *                           the namespaces of a file set that fails
      */
     @Inject
     DevelopmentSoySauceViewsRenderer(ViewsConfiguration viewsConfiguration,
                                      @Nullable CspConfiguration cspConfiguration,
                                      @Nullable SoyNamingMapProvider namingMapProvider,
-                                     SoyViewsRendererConfigurationProperties soyConfiguration) {
+                                     SoyViewsRendererConfigurationProperties soyConfiguration,
+                                     SoyTemplateSources templateSources) {
         // the provider is asked once, so that what is reloaded follows the templates the renderer started with
-        this(viewsConfiguration, cspConfiguration, namingMapProvider, soyConfiguration, soyConfiguration.getCompiledTemplates());
+        this(viewsConfiguration, cspConfiguration, namingMapProvider, soyConfiguration, templateSources, soyConfiguration.getCompiledTemplates());
     }
 
     private DevelopmentSoySauceViewsRenderer(ViewsConfiguration viewsConfiguration,
                                              @Nullable CspConfiguration cspConfiguration,
                                              @Nullable SoyNamingMapProvider namingMapProvider,
                                              SoyViewsRendererConfigurationProperties soyConfiguration,
+                                             SoyTemplateSources templateSources,
                                              @Nullable SoySauce compiledTemplates) {
         super(viewsConfiguration, cspConfiguration, namingMapProvider, soyConfiguration, compiledTemplates);
+        this.templateSources = templateSources;
         this.precompiled = compiledTemplates != null;
-        this.compilation = new AtomicReference<>(new Compilation(soySauce, null));
+        this.compilation = new AtomicReference<>(new Compilation(soySauce, null, Set.of()));
     }
 
     /**
@@ -114,8 +140,10 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
         if (precompiled) {
             return;
         }
+        // the files of the source roots the provider takes from now on are those of this file set
+        templateSources.forgetResolvedSources();
         try {
-            compilation.set(new Compilation(compile(), null));
+            compilation.set(new Compilation(compile(), null, Set.of()));
         } catch (ViewRenderingException e) {
             LOG.error("{}", e.getMessage());
             failed(e);
@@ -136,8 +164,10 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
     }
 
     /**
-     * Whether the latest compilation has the view. While the file set does not compile, every view exists, so that
-     * rendering one, such as a template just added with an error, reports the compilation error.
+     * Whether the latest compilation has the view. While the file set does not compile, a view of the last
+     * compilation that did exists, and so does one in a namespace of the file set that failed or of a Soy view found
+     * before, such as a template just added with an error, so that rendering it reports the compilation error. Any
+     * other view is left to the other renderers.
      *
      * @param view The view name
      * @return Whether the view exists
@@ -145,16 +175,59 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
     @Override
     public boolean exists(@NonNull String view) {
         Compilation latest = compilation.get();
-        return latest.failure() != null || latest.templates().hasTemplate(view);
+        int dot = view.lastIndexOf('.');
+        // a Soy template is named after its namespace, such as sample.home
+        String namespace = dot > 0 ? view.substring(0, dot) : null;
+        if (latest.templates().hasTemplate(view)) {
+            if (namespace != null) {
+                namespaces.add(namespace);
+            }
+            return true;
+        }
+        return latest.failure() != null && namespace != null
+            && (namespaces.contains(namespace) || latest.failedNamespaces().contains(namespace));
     }
 
     /**
-     * The latest compilation failed: the templates of the last one that compiled are kept.
+     * The latest compilation failed: the templates of the last one that compiled are kept, with the namespaces of
+     * the files of the source roots the file set that failed was built from.
      *
      * @param failure The failure
      */
     private void failed(ViewRenderingException failure) {
-        compilation.updateAndGet(latest -> new Compilation(latest.templates(), failure));
+        Set<String> failedNamespaces = fileSetNamespaces();
+        compilation.updateAndGet(latest -> new Compilation(latest.templates(), failure, failedNamespaces));
+    }
+
+    /**
+     * The namespaces of the files of the source roots the provider took through {@link SoyTemplateSources} for the
+     * file set that failed, read from their text: Soy reports the errors of a file set by failing to parse or
+     * analyse it as well as to compile it, so that one that does not compile names none of its namespaces itself.
+     * A file the provider adds otherwise names none: its views are Soy's once a lookup found them. Read only when a
+     * compilation failed.
+     *
+     * @return The namespaces
+     */
+    private Set<String> fileSetNamespaces() {
+        Set<String> found = new HashSet<>();
+        for (Path file : templateSources.resolvedSources()) {
+            namespaceOf(file).ifPresent(found::add);
+        }
+        return Set.copyOf(found);
+    }
+
+    /**
+     * @param file A Soy file
+     * @return The namespace it declares, if it can be read
+     */
+    private static Optional<String> namespaceOf(Path file) {
+        try {
+            Matcher matcher = NAMESPACE.matcher(Files.readString(file, StandardCharsets.UTF_8));
+            return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+        } catch (IOException | UncheckedIOException e) {
+            LOG.debug("Unable to read the Soy file {}", file, e);
+            return Optional.empty();
+        }
     }
 
     private SoySauce compile() {
@@ -173,11 +246,12 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
 
     /**
      * A compilation of the file set: the templates that compiled last, and the failure of this compilation, if it
-     * failed.
+     * failed, with the namespaces of the file set that failed.
      *
      * @param templates The templates
      * @param failure The failure, if any
+     * @param failedNamespaces The namespaces of the file set that failed, or none
      */
-    private record Compilation(SoySauce templates, @Nullable ViewRenderingException failure) {
+    private record Compilation(SoySauce templates, @Nullable ViewRenderingException failure, Set<String> failedNamespaces) {
     }
 }

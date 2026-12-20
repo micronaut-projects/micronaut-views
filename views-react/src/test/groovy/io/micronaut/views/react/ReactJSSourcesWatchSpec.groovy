@@ -20,6 +20,7 @@ import jakarta.inject.Singleton
 import spock.lang.Specification
 import spock.lang.TempDir
 
+import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.concurrent.CompletionStage
@@ -153,7 +154,7 @@ class ReactJSSourcesWatchSpec extends Specification {
         context.close()
     }
 
-    void "with LiveReload, the browser is refreshed once the new bundle is loaded"() {
+    void "with LiveReload, the browser is refreshed once the new bundle is loaded, for a bundle among the launcher's other resources"() {
         given:
         ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true))
         ReactJSSources sources = context.getBean(ReactJSSources)
@@ -165,7 +166,7 @@ class ReactJSSourcesWatchSpec extends Specification {
 
         when:
         Files.writeString(bundle, "export default { v: 4 }")
-        notify(context, ResourceKind.STATIC, [bundle])
+        notify(context, ResourceKind.OTHER, [bundle])
 
         then: "the bundle was loaded again before the browser was told"
         trigger.reloads == 1
@@ -179,14 +180,14 @@ class ReactJSSourcesWatchSpec extends Specification {
 
         when: "the bundle is half gone while the bundler writes it: loading it fails"
         Files.delete(bundle)
-        notify(context, ResourceKind.STATIC, [bundle])
+        notify(context, ResourceKind.OTHER, [bundle])
 
         then: "the browser is refreshed to show the failure"
         trigger.reloads == 2
 
         when: "the bundler finishes"
         Files.writeString(bundle, "export default { v: 6 }")
-        notify(context, ResourceKind.STATIC, [bundle])
+        notify(context, ResourceKind.OTHER, [bundle])
 
         then: "the write is reloaded, though nothing was cached"
         trigger.reloads == 3
@@ -195,11 +196,120 @@ class ReactJSSourcesWatchSpec extends Specification {
         when: "the server is off"
         trigger.enabled = false
         Files.writeString(bundle, "export default { v: 5 }")
-        notify(context, ResourceKind.STATIC, [bundle])
+        notify(context, ResourceKind.OTHER, [bundle])
 
         then:
         trigger.reloads == 3
         !context.getBean(ReactBrowserRefresh).isActive()
+
+        cleanup:
+        context.close()
+    }
+
+    void "with LiveReload, the launcher alone refreshes the browser for a bundle under its static or views roots, however the change is learnt"() {
+        given:
+        ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true, fileWatcher: true))
+        ReactJSSources sources = context.getBean(ReactJSSources)
+        RecordingTrigger trigger = context.getBean(RecordingTrigger)
+        RecordingListener listener = context.getBean(RecordingListener)
+        RecordingFileWatcher watcher = context.getBean(RecordingFileWatcher)
+        sources.serverBundle()
+
+        when: "the launcher reports a rebuild under its static root: it reloads the page itself once the watches return"
+        Files.writeString(bundle, "export default { v: 10 }")
+        notify(context, ResourceKind.STATIC, [bundle])
+
+        then: "the bundle is loaded by then, and no second reload is asked for"
+        listener.generations == [1L]
+        sources.@serverBundle.characters.toString().contains("v: 10")
+        trigger.reloads == 0
+
+        when: "under its views root"
+        Files.writeString(bundle, "export default { v: 11 }")
+        notify(context, ResourceKind.VIEWS, [bundle])
+
+        then:
+        listener.generations == [1L, 2L]
+        sources.@serverBundle.characters.toString().contains("v: 11")
+        trigger.reloads == 0
+
+        when: "the process's file watcher reports the rebuild first: the launcher's own report follows, and refreshes"
+        Files.writeString(bundle, "export default { v: 12 }")
+        watcher.registrations[0].listener.apply(new FileChangeBatch(bundle.parent, [new FileChange(bundle, WatchEventType.MODIFY)]))
+        notify(context, ResourceKind.STATIC, [bundle])
+
+        then:
+        listener.generations == [1L, 2L, 3L]
+        sources.@serverBundle.characters.toString().contains("v: 12")
+        trigger.reloads == 0
+
+        cleanup:
+        context.close()
+    }
+
+    void "with LiveReload, a deletion reported twice refreshes once, and the bundle written again refreshes again"() {
+        given:
+        ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true))
+        ReactJSSources sources = context.getBean(ReactJSSources)
+        RecordingTrigger trigger = context.getBean(RecordingTrigger)
+        RecordingListener listener = context.getBean(RecordingListener)
+        sources.serverBundle()
+
+        when: "the bundler deletes its output: loading the bundle fails"
+        Files.delete(bundle)
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.OTHER, [tempDir], [], [bundle], false))
+
+        then: "the browser is refreshed to show the failure"
+        listener.generations == [1L]
+        trigger.reloads == 1
+
+        when: "another watch reports the same deletion, the file still missing"
+        sources.onApplicationEvent(new FileChangedEvent(bundle, WatchEventType.DELETE))
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.OTHER, [tempDir], [], [bundle], false))
+
+        then: "it is no change"
+        listener.generations == [1L]
+        trigger.reloads == 1
+
+        when: "the bundler writes it again"
+        Files.writeString(bundle, "export default { v: 13 }")
+        notify(context, ResourceKind.OTHER, [bundle])
+
+        then:
+        listener.generations == [1L, 2L]
+        trigger.reloads == 2
+        trigger.bundleWhenReloaded.contains("v: 13")
+
+        cleanup:
+        context.close()
+    }
+
+    void "with LiveReload, a bundle outside the launcher's roots whose name has glob characters is watched as its own file, and refreshed for"() {
+        given:
+        Path literal = Files.writeString(tempDir.resolve("ssr[1].mjs"), "export default {}")
+        Path publicRoot = Files.createDirectories(tempDir.resolve("public"))
+        ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true, fileWatcher: true,
+            "micronaut.views.react.server-bundle-path": "file:" + literal))
+        ReactJSSources sources = context.getBean(ReactJSSources)
+        RecordingTrigger trigger = context.getBean(RecordingTrigger)
+        RecordingFileWatcher watcher = context.getBean(RecordingFileWatcher)
+        // the launcher's static root, which does not hold the bundle
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.STATIC, [publicRoot], [], [], true))
+        sources.serverBundle()
+
+        expect: "the include is a glob matching the bundle's name, and only it"
+        watcher.registrations.size() == 1
+        String include = watcher.registrations[0].includes[0]
+        FileSystems.default.getPathMatcher("glob:" + include).matches(Path.of("ssr[1].mjs"))
+        !FileSystems.default.getPathMatcher("glob:" + include).matches(Path.of("ssr1.mjs"))
+
+        when:
+        Files.writeString(literal, "export default { v: 14 }")
+        watcher.registrations[0].listener.apply(new FileChangeBatch(literal.parent, [new FileChange(literal, WatchEventType.MODIFY)]))
+
+        then: "the launcher does not refresh for it: the browser is refreshed here"
+        trigger.reloads == 1
+        trigger.bundleWhenReloaded.contains("v: 14")
 
         cleanup:
         context.close()

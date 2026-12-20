@@ -18,6 +18,7 @@ package io.micronaut.views.react;
 import io.micronaut.context.annotation.Replaces;
 import io.micronaut.context.env.DevelopmentActive;
 import io.micronaut.context.event.ApplicationEventPublisher;
+import io.micronaut.context.reload.ResourceKind;
 import io.micronaut.context.watch.BeanWatch;
 import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.core.annotation.Internal;
@@ -44,6 +45,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -89,6 +91,11 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     private @Nullable String renderScriptStamp;  // L(this)
     // reading the scripts again after a change failed: the next write to their files is a change, whatever it holds
     private boolean reloadFailed;  // L(this)
+    // the roots of the launcher's static files and templates, by kind, each as reported and as it really is: the
+    // launcher refreshes the browsers itself once it reported a change under one of them
+    private final Map<ResourceKind, List<Path>> browserRefreshRoots = new EnumMap<>(ResourceKind.class);  // L(this)
+    // whether every file the latest change dropped a script of is under one of those roots
+    private boolean refreshedByLauncher;  // L(this)
 
     /**
      * @param resourceResolver The resource resolver
@@ -161,6 +168,19 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     }
 
     /**
+     * Whether the development launcher refreshes the browsers for a change itself: it reloads the page once it told
+     * the resource watches of a change of its static files or templates, so that a change whose every dropped script
+     * is under one of their roots needs no refresh of its own, which would reload the page twice. A bundle under no
+     * such root, written outside the launcher's roots or among its other resources, is refreshed for.
+     *
+     * @param changeGeneration The generation the change produced
+     * @return Whether the launcher refreshes the browsers for that change
+     */
+    synchronized boolean refreshedByLauncher(long changeGeneration) {
+        return changeGeneration == generation && refreshedByLauncher;
+    }
+
+    /**
      * A change, a deletion too: a bundler that deletes its output before it writes the next one, and fails to, leaves
      * no script to serve, which rendering reports.
      *
@@ -182,6 +202,7 @@ final class DevelopmentReactJSSources extends ReactJSSources {
         long reloaded;
         synchronized (this) {
             boolean dropped = false;
+            boolean launcherRefreshes = true;
             for (Path changed : paths) {
                 Path path = changed.toAbsolutePath().normalize();
                 boolean serverBundleChanged = path.equals(serverBundleOrigin);
@@ -190,15 +211,17 @@ final class DevelopmentReactJSSources extends ReactJSSources {
                     continue;
                 }
                 String stamp = stampOf(path);
-                if (serverBundleChanged && (reloadFailed || !Objects.equals(serverBundleStamp, stamp))) {
+                if (serverBundleChanged && isChange(serverBundleStamp, stamp)) {
                     serverBundle = null;
                     serverBundleStamp = stamp;
                     dropped = true;
+                    launcherRefreshes &= isUnderBrowserRefreshRoot(path);
                 }
-                if (renderScriptChanged && (reloadFailed || !Objects.equals(renderScriptStamp, stamp))) {
+                if (renderScriptChanged && isChange(renderScriptStamp, stamp)) {
                     renderScript = null;
                     renderScriptStamp = stamp;
                     dropped = true;
+                    launcherRefreshes &= isUnderBrowserRefreshRoot(path);
                 }
             }
             // a script that was not read yet will be read as it is now; a write already reported through another
@@ -207,11 +230,40 @@ final class DevelopmentReactJSSources extends ReactJSSources {
                 return;
             }
             reloadFailed = false;
+            refreshedByLauncher = launcherRefreshes;
             generation++;
             reloaded = generation;
         }
         LOG.info("Reloaded React SSR bundle due to file change.");
         sourcesChangedEventPublisher.publishEvent(new ReactJSSourcesChangedEvent(this, reloaded));
+    }
+
+    /**
+     * Whether a report of a file a script was read from is a change: its content differs from the stamp, or reading
+     * the scripts again failed, after which the next write is a change whatever it holds. A file still missing, its
+     * deletion reported again by another watch, is no write.
+     *
+     * @param stamp The stamp of the script, as last read or reported
+     * @param current The stamp of the file now, null when it is missing
+     * @return Whether it changed
+     */
+    private boolean isChange(@Nullable String stamp, @Nullable String current) {
+        return !Objects.equals(stamp, current) || (reloadFailed && current != null);
+    }
+
+    /**
+     * @param file A file, absolute and normalized
+     * @return Whether it is under a root of the launcher's static files or templates
+     */
+    private boolean isUnderBrowserRefreshRoot(Path file) {
+        for (List<Path> roots : browserRefreshRoots.values()) {
+            for (Path root : roots) {
+                if (file.startsWith(root)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private void filesChanged(FileChangeBatch batch) {
@@ -225,6 +277,20 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     }
 
     private void resourcesChanged(ResourceChange change) {
+        if (change.kind() == ResourceKind.STATIC || change.kind() == ResourceKind.VIEWS) {
+            List<Path> roots = new ArrayList<>(change.roots().size() * 2);
+            for (Path root : change.roots()) {
+                roots.add(root.toAbsolutePath().normalize());
+                try {
+                    roots.add(root.toRealPath());
+                } catch (IOException e) {
+                    // a root that is not there yet: as reported
+                }
+            }
+            synchronized (this) {
+                browserRefreshRoots.put(change.kind(), List.copyOf(roots));
+            }
+        }
         if (change.initial()) {
             return;
         }
