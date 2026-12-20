@@ -76,6 +76,24 @@ final class ReactJSSourcesWatch {
     }
 
     /**
+     * Watches the roots of the other resources the development launcher reports, configuration and messages, whose
+     * files are not scripts: the launcher reports a file under the deepest root it is under, so that a script below a
+     * root of static files is not one when a root of another kind lies between.
+     *
+     * @param listener The listener of the roots reported
+     * @return The watches, to close
+     */
+    List<BeanWatch> watchResourceRoots(Consumer<ResourceChange> listener) {
+        List<BeanWatch> watches = new ArrayList<>();
+        if (beanContext instanceof WatchableBeanContext watchable) {
+            for (ResourceKind kind : List.of(ResourceKind.CONFIG, ResourceKind.I18N)) {
+                watches.add(watchable.resources(kind).watch(listener::accept));
+            }
+        }
+        return watches;
+    }
+
+    /**
      * Registers the directory of a script read from a file with the process's file watcher, when the application
      * has one, for that file only.
      *

@@ -247,6 +247,29 @@ class ReactJSSourcesWatchSpec extends Specification {
         context.close()
     }
 
+    void "with LiveReload, a bundle under a root of other resources nested in a static root is refreshed once, by the sources"() {
+        given: "a static root holding a root of other resources, which holds the bundle"
+        ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true))
+        ReactJSSources sources = context.getBean(ReactJSSources)
+        RecordingTrigger trigger = context.getBean(RecordingTrigger)
+        RecordingListener listener = context.getBean(RecordingListener)
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.STATIC, [tempDir.parent], [], [], true))
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.OTHER, [tempDir], [], [], true))
+        sources.serverBundle()
+
+        when: "the launcher reports the rebuild under the deepest root, as another resource, and refreshes no browser for it"
+        Files.writeString(bundle, "export default { v: 20 }")
+        ((DefaultBeanContext) context).notifyResourceChange(new ResourceChange(ResourceKind.OTHER, [tempDir], [bundle], [], false))
+
+        then: "the sources ask for the one refresh"
+        listener.generations == [1L]
+        sources.@serverBundle.characters.toString().contains("v: 20")
+        trigger.reloads == 1
+
+        cleanup:
+        context.close()
+    }
+
     void "with LiveReload, a deletion reported twice refreshes once, and the bundle written again refreshes again"() {
         given:
         ApplicationContext context = ApplicationContext.run(properties((DevelopmentMode.PROPERTY): true, liveReload: true))

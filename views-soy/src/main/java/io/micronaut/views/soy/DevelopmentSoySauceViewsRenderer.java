@@ -70,10 +70,18 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
     private static final Logger LOG = LoggerFactory.getLogger(DevelopmentSoySauceViewsRenderer.class);
 
     /**
-     * The {@code namespace} command of a Soy file, which comes before its templates, such as
+     * The {@code namespace} command of a Soy file, at the start of a line once comments are removed, such as
      * {@code {namespace sample.pages}}.
      */
-    private static final Pattern NAMESPACE = Pattern.compile("\\{namespace\\s+([A-Za-z_][\\w.]*)");
+    private static final Pattern NAMESPACE = Pattern.compile("^[ \\t]*\\{namespace\\s+([A-Za-z_][\\w.]*)", Pattern.MULTILINE);
+    /**
+     * A Soy block comment, from slash-star to star-slash, documentation comments included.
+     */
+    private static final Pattern BLOCK_COMMENT = Pattern.compile("/\\*.*?\\*/", Pattern.DOTALL);
+    /**
+     * A Soy line comment: {@code //} at the start of a line or after white space, to the end of the line.
+     */
+    private static final Pattern LINE_COMMENT = Pattern.compile("(^|[ \\t])//[^\\n]*", Pattern.MULTILINE);
 
     private final SoyTemplateSources templateSources;
     private final boolean precompiled;
@@ -81,10 +89,6 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      * The latest templates that compiled, and the failure of the latest compilation, if it failed.
      */
     private final AtomicReference<Compilation> compilation;
-    /**
-     * The namespaces of the views found in a compilation, whose views are Soy's while the file set does not compile.
-     */
-    private final Set<String> namespaces = ConcurrentHashMap.newKeySet();
 
     /**
      * @param viewsConfiguration Views configuration properties.
@@ -113,7 +117,7 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
         super(viewsConfiguration, cspConfiguration, namingMapProvider, soyConfiguration, compiledTemplates);
         this.templateSources = templateSources;
         this.precompiled = compiledTemplates != null;
-        this.compilation = new AtomicReference<>(new Compilation(soySauce, null, Set.of()));
+        this.compilation = new AtomicReference<>(Compilation.compiled(soySauce));
     }
 
     /**
@@ -143,7 +147,7 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
         // the files of the source roots the provider takes from now on are those of this file set
         templateSources.forgetResolvedSources();
         try {
-            compilation.set(new Compilation(compile(), null, Set.of()));
+            compilation.set(Compilation.compiled(compile()));
         } catch (ViewRenderingException e) {
             LOG.error("{}", e.getMessage());
             failed(e);
@@ -165,9 +169,9 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
 
     /**
      * Whether the latest compilation has the view. While the file set does not compile, a view of the last
-     * compilation that did exists, and so does one in a namespace of the file set that failed or of a Soy view found
-     * before, such as a template just added with an error, so that rendering it reports the compilation error. Any
-     * other view is left to the other renderers.
+     * compilation that did exists, and so does one in a namespace of the file set that failed or of a view a lookup
+     * found in that compilation, such as a template just added with an error, so that rendering it reports the
+     * compilation error. Any other view is left to the other renderers.
      *
      * @param view The view name
      * @return Whether the view exists
@@ -180,12 +184,12 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
         String namespace = dot > 0 ? view.substring(0, dot) : null;
         if (latest.templates().hasTemplate(view)) {
             if (namespace != null) {
-                namespaces.add(namespace);
+                latest.foundNamespaces().add(namespace);
             }
             return true;
         }
         return latest.failure() != null && namespace != null
-            && (namespaces.contains(namespace) || latest.failedNamespaces().contains(namespace));
+            && (latest.foundNamespaces().contains(namespace) || latest.failedNamespaces().contains(namespace));
     }
 
     /**
@@ -196,7 +200,7 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      */
     private void failed(ViewRenderingException failure) {
         Set<String> failedNamespaces = fileSetNamespaces();
-        compilation.updateAndGet(latest -> new Compilation(latest.templates(), failure, failedNamespaces));
+        compilation.updateAndGet(latest -> new Compilation(latest.templates(), failure, failedNamespaces, latest.foundNamespaces()));
     }
 
     /**
@@ -222,12 +226,21 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      */
     private static Optional<String> namespaceOf(Path file) {
         try {
-            Matcher matcher = NAMESPACE.matcher(Files.readString(file, StandardCharsets.UTF_8));
-            return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
+            return declaredNamespace(Files.readString(file, StandardCharsets.UTF_8));
         } catch (IOException | UncheckedIOException e) {
             LOG.debug("Unable to read the Soy file {}", file, e);
             return Optional.empty();
         }
+    }
+
+    /**
+     * @param source The text of a Soy file
+     * @return The namespace its {@code namespace} command declares, outside comments, if it has one
+     */
+    static Optional<String> declaredNamespace(String source) {
+        String code = LINE_COMMENT.matcher(BLOCK_COMMENT.matcher(source).replaceAll(" ")).replaceAll("$1");
+        Matcher matcher = NAMESPACE.matcher(code);
+        return matcher.find() ? Optional.of(matcher.group(1)) : Optional.empty();
     }
 
     private SoySauce compile() {
@@ -251,7 +264,19 @@ final class DevelopmentSoySauceViewsRenderer<T> extends SoySauceViewsRenderer<T>
      * @param templates The templates
      * @param failure The failure, if any
      * @param failedNamespaces The namespaces of the file set that failed, or none
+     * @param foundNamespaces The namespaces of the views a lookup found in the templates: a compilation that fails
+     * keeps those of the last that compiled, whose templates it keeps, and one that compiles starts with none, since
+     * its namespaces may not be those of the last
      */
-    private record Compilation(SoySauce templates, @Nullable ViewRenderingException failure, Set<String> failedNamespaces) {
+    private record Compilation(SoySauce templates, @Nullable ViewRenderingException failure, Set<String> failedNamespaces,
+                               Set<String> foundNamespaces) {
+
+        /**
+         * @param templates The templates that compiled
+         * @return Their compilation, whose views no lookup found yet
+         */
+        static Compilation compiled(SoySauce templates) {
+            return new Compilation(templates, null, Set.of(), ConcurrentHashMap.newKeySet());
+        }
     }
 }

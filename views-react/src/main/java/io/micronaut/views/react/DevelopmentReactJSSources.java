@@ -91,9 +91,9 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     private @Nullable String renderScriptStamp;  // L(this)
     // reading the scripts again after a change failed: the next write to their files is a change, whatever it holds
     private boolean reloadFailed;  // L(this)
-    // the roots of the launcher's static files and templates, by kind, each as reported and as it really is: the
-    // launcher refreshes the browsers itself once it reported a change under one of them
-    private final Map<ResourceKind, List<Path>> browserRefreshRoots = new EnumMap<>(ResourceKind.class);  // L(this)
+    // the launcher's resource roots, by kind, each as reported and as it really is: the launcher reports a file under
+    // the deepest root it is under, and refreshes the browsers itself when that root holds static files or templates
+    private final Map<ResourceKind, List<Path>> resourceRoots = new EnumMap<>(ResourceKind.class);  // L(this)
     // whether every file the latest change dropped a script of is under one of those roots
     private boolean refreshedByLauncher;  // L(this)
 
@@ -113,6 +113,7 @@ final class DevelopmentReactJSSources extends ReactJSSources {
         this.sourcesChangedEventPublisher = sourcesChangedEventPublisher;
         this.watch = watch;
         resourceWatches.addAll(watch.watchResources(this::resourcesChanged));
+        resourceWatches.addAll(watch.watchResourceRoots(this::rootsReported));
     }
 
     @Override
@@ -252,18 +253,44 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     }
 
     /**
+     * Whether the launcher refreshes the browsers itself for a change of the file: the deepest of its resource roots
+     * the file is under, which decides the kind it reports the file as, holds static files or templates.
+     *
      * @param file A file, absolute and normalized
-     * @return Whether it is under a root of the launcher's static files or templates
+     * @return Whether the launcher refreshes the browsers for it
      */
     private boolean isUnderBrowserRefreshRoot(Path file) {
-        for (List<Path> roots : browserRefreshRoots.values()) {
-            for (Path root : roots) {
-                if (file.startsWith(root)) {
-                    return true;
+        ResourceKind deepestKind = null;
+        int deepest = -1;
+        for (Map.Entry<ResourceKind, List<Path>> entry : resourceRoots.entrySet()) {
+            for (Path root : entry.getValue()) {
+                if (file.startsWith(root) && root.getNameCount() > deepest) {
+                    deepest = root.getNameCount();
+                    deepestKind = entry.getKey();
                 }
             }
         }
-        return false;
+        return deepestKind == ResourceKind.STATIC || deepestKind == ResourceKind.VIEWS;
+    }
+
+    /**
+     * Records the roots of a kind of resources, as reported and as they really are.
+     *
+     * @param change A change of the kind, whose roots are the latest reported
+     */
+    private void rootsReported(ResourceChange change) {
+        List<Path> roots = new ArrayList<>(change.roots().size() * 2);
+        for (Path root : change.roots()) {
+            roots.add(root.toAbsolutePath().normalize());
+            try {
+                roots.add(root.toRealPath());
+            } catch (IOException e) {
+                // a root that is not there yet: as reported
+            }
+        }
+        synchronized (this) {
+            resourceRoots.put(change.kind(), List.copyOf(roots));
+        }
     }
 
     private void filesChanged(FileChangeBatch batch) {
@@ -277,20 +304,7 @@ final class DevelopmentReactJSSources extends ReactJSSources {
     }
 
     private void resourcesChanged(ResourceChange change) {
-        if (change.kind() == ResourceKind.STATIC || change.kind() == ResourceKind.VIEWS) {
-            List<Path> roots = new ArrayList<>(change.roots().size() * 2);
-            for (Path root : change.roots()) {
-                roots.add(root.toAbsolutePath().normalize());
-                try {
-                    roots.add(root.toRealPath());
-                } catch (IOException e) {
-                    // a root that is not there yet: as reported
-                }
-            }
-            synchronized (this) {
-                browserRefreshRoots.put(change.kind(), List.copyOf(roots));
-            }
-        }
+        rootsReported(change);
         if (change.initial()) {
             return;
         }

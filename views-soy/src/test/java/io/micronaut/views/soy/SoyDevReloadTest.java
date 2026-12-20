@@ -26,6 +26,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -120,6 +121,54 @@ class SoyDevReloadTest {
             assertThrows(HttpClientResponseException.class, () -> get(client, "/devreload/page"));
             assertEquals("<p>from the other renderer</p>", get(client, "/devreload/other"));
         }
+    }
+
+    @Test
+    void inDevelopmentModeANamespaceRenamedByACompilationIsNoLongerSoysOnceTheNextFails() throws IOException {
+        Path page = write("devreload.soy", PAGE.formatted("one"));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties())) {
+            ApplicationContext context = server.getApplicationContext();
+            SoySauceViewsRenderer<?> soy = context.getBean(SoySauceViewsRenderer.class);
+            assertTrue(soy.exists("devreload.page"));
+
+            // the namespace is renamed, and compiles: devreload.page is no longer Soy's
+            Files.writeString(page, PAGE.formatted("one").replace("{namespace devreload}", "{namespace renamed}"));
+            notify(context, List.of(page), false);
+            assertFalse(soy.exists("devreload.page"));
+            assertTrue(soy.exists("renamed.page"));
+
+            // the next compilation fails: the lookup of the renamed namespace's page is kept, not the one before it
+            Files.writeString(page, "{namespace renamed}\n{template page}\n  {if}\n{/template}\n");
+            notify(context, List.of(page), false);
+            assertFalse(soy.exists("devreload.page"));
+            assertTrue(soy.exists("renamed.added"));
+        }
+    }
+
+    @Test
+    void inDevelopmentModeANamespaceInACommentIsNotTheOneAFailedFileSetDeclares() throws IOException {
+        Path page = write("devreload.soy", PAGE.formatted("one"));
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, devProperties())) {
+            ApplicationContext context = server.getApplicationContext();
+            SoySauceViewsRenderer<?> soy = context.getBean(SoySauceViewsRenderer.class);
+
+            // a leading comment shows a namespace command, before the file's own, and the file stops compiling
+            Files.writeString(page, "/**\n * Usage: {namespace example}\n */\n// {namespace commented}\n"
+                + PAGE.formatted("one") + "{template added}\n  {$undeclared}\n{/template}\n");
+            notify(context, List.of(page), false);
+            assertTrue(soy.exists("devreload.added"));
+            assertFalse(soy.exists("example.page"));
+            assertFalse(soy.exists("commented.page"));
+        }
+    }
+
+    @Test
+    void theNamespaceOfASoyFileIsItsCommandOutsideComments() {
+        assertEquals(Optional.of("sample.pages"), DevelopmentSoySauceViewsRenderer.declaredNamespace("{namespace sample.pages}\n"));
+        assertEquals(Optional.of("real"), DevelopmentSoySauceViewsRenderer.declaredNamespace(
+            "/** {namespace example} */\n/*\n{namespace block}\n*/\n  // {namespace line}\n{namespace real requirecss=\"a\"}\n"));
+        assertEquals(Optional.of("real"), DevelopmentSoySauceViewsRenderer.declaredNamespace("{namespace real} // {namespace after}\n"));
+        assertEquals(Optional.empty(), DevelopmentSoySauceViewsRenderer.declaredNamespace("// {namespace only}\n"));
     }
 
     @Test
