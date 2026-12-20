@@ -174,9 +174,10 @@ class SoyDevReloadTest {
         // a slash-star inside a line comment opens no block comment
         assertEquals(Optional.of("pages"), DevelopmentSoySauceViewsRenderer.declaredNamespace(
             "// Generated from templates/*.soy\n{namespace pages}\n\n/** A page. */\n{template page}\n{/template}\n"));
-        // a double slash with no white space before it, as in a URL, opens no line comment
+        // a double slash with no white space before it, as in a URL, opens no line comment, so the slash-star after
+        // it opens a block comment that hides the namespace command below
         assertEquals(Optional.of("pages"), DevelopmentSoySauceViewsRenderer.declaredNamespace(
-            "/* see https://example.com/docs */\n{namespace pages}\n"));
+            "see https://example.com/*\n{namespace commented}\n*/\n{namespace pages}\n"));
     }
 
     @Test
