@@ -40,17 +40,18 @@ import java.nio.file.Path;
 @Internal
 final class SourceRootsResourceLoader extends ResourceLoader {
 
+    // the views folder as the prefix of a template name: without a leading slash, with a trailing one unless it is the root
     private final String folder;
     private final ViewsSourceRoots sourceRoots;
     private final ClassLoader classLoader;
 
     /**
-     * @param folder The views folder, such as {@code views/}
+     * @param folder The views folder, such as {@code views/} or {@code /}
      * @param sourceRoots The source roots
      * @param classLoader The class loader of the class path
      */
     SourceRootsResourceLoader(String folder, ViewsSourceRoots sourceRoots, ClassLoader classLoader) {
-        this.folder = folder;
+        this.folder = prefix(folder);
         this.sourceRoots = sourceRoots;
         this.classLoader = classLoader;
     }
@@ -110,5 +111,21 @@ final class SourceRootsResourceLoader extends ResourceLoader {
 
     private static String stripSlash(String name) {
         return name.startsWith("/") ? name.substring(1) : name;
+    }
+
+    /**
+     * @param folder The views folder, such as {@code views}, {@code /views/} or {@code /}
+     * @return The prefix of the names of its templates, such as {@code views/}, or none for the root
+     */
+    static String prefix(String folder) {
+        int start = 0;
+        int end = folder.length();
+        while (start < end && folder.charAt(start) == '/') {
+            start++;
+        }
+        while (end > start && folder.charAt(end - 1) == '/') {
+            end--;
+        }
+        return start == end ? "" : folder.substring(start, end) + "/";
     }
 }

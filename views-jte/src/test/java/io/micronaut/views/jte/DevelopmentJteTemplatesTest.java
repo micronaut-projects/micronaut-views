@@ -295,6 +295,70 @@ class DevelopmentJteTemplatesTest {
         }
     }
 
+    @Test
+    void aTemplateIsCompiledAgainEachTimeTheSourceItIsReadFromChanges() throws IOException {
+        Path root = Files.createDirectories(project.resolve("roots"));
+        Path dynamic = Files.createDirectories(project.resolve("dynamic"));
+        Path override = Files.writeString(root.resolve("page.jte"), "override");
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(roots(root), dynamic, classPath(Map.of("page.jte", "classpath")));
+        resolver.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(override), List.of(), false));
+        long overridden = resolver.getLastModified("page.jte");
+
+        // the override goes: the class path is read
+        Files.delete(override);
+        resolver.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(), List.of(override), false));
+        long fallback = resolver.getLastModified("page.jte");
+        assertTrue(fallback > overridden);
+        assertEquals("classpath", resolver.resolve("page.jte"));
+        assertEquals(fallback, resolver.getLastModified("page.jte"));
+
+        // the unwatched dynamic source gains it, at a time before any stamp: it is read from there, and compiled again
+        Path added = Files.writeString(dynamic.resolve("page.jte"), "dynamic");
+        Files.setLastModifiedTime(added, FileTime.fromMillis(1_000L));
+        long fromDynamic = resolver.getLastModified("page.jte");
+        assertTrue(fromDynamic > fallback);
+        assertEquals("dynamic", resolver.resolve("page.jte"));
+        assertEquals(fromDynamic, resolver.getLastModified("page.jte"));
+
+        // and it goes again: back to the class path, compiled again
+        Files.delete(added);
+        assertTrue(resolver.getLastModified("page.jte") > fromDynamic);
+        assertEquals("classpath", resolver.resolve("page.jte"));
+    }
+
+    @Test
+    void aTemplateIsRenderedFromTheOverrideThenTheClassPathThenTheDynamicSourceThatGainsIt() throws IOException {
+        Path jar = project.resolve("templates.jar");
+        try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(jar))) {
+            out.putNextEntry(new JarEntry("views/jarpage.jte"));
+            out.write("from the jar".getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        Path root = Files.createDirectories(project.resolve("roots"));
+        Path dynamic = Files.createDirectories(project.resolve("dynamic"));
+        JteViewsRendererConfigurationProperties jte = new JteViewsRendererConfigurationProperties();
+        jte.setDynamicSourcePath(dynamic.toString());
+        try (URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, getClass().getClassLoader())) {
+            DevelopmentJteTemplates templates = new DevelopmentJteTemplates(new ViewsConfigurationProperties(), jte,
+                ContentType.Plain, classes, roots(root), loader);
+
+            // the watched override
+            Path override = Files.writeString(root.resolve("jarpage.jte"), "from the override");
+            templates.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(override), List.of(), false));
+            assertEquals("from the override", write(templates.render("jarpage", Map.of(), output -> output)));
+
+            // the override goes: the class path's template is compiled
+            Files.delete(override);
+            templates.changed(new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(), List.of(override), false));
+            assertEquals("from the jar", write(templates.render("jarpage", Map.of(), output -> output)));
+
+            // the unwatched dynamic source gains it, at a time before any stamp
+            Path added = Files.writeString(dynamic.resolve("jarpage.jte"), "from the dynamic source");
+            Files.setLastModifiedTime(added, FileTime.fromMillis(1_000L));
+            assertEquals("from the dynamic source", write(templates.render("jarpage", Map.of(), output -> output)));
+        }
+    }
+
     private static String write(Writable writable) throws IOException {
         StringWriter writer = new StringWriter();
         writable.writeTo(writer);
