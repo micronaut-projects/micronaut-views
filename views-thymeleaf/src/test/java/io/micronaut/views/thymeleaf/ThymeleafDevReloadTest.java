@@ -95,6 +95,20 @@ class ThymeleafDevReloadTest {
     }
 
     @Test
+    void inDevelopmentModeAViewOnlyOnTheClassPathExistsWhereTheResolverReadsIt() {
+        // devreload/classpath-only.xml is a test resource, in no source root: the resolver reads it as it is named
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(), List.of(), true);
+            ThymeleafViewsRenderer<?> renderer = context.getBean(ThymeleafViewsRenderer.class);
+            assertTrue(renderer.exists("devreload/classpath-only.xml"));
+            assertFalse(renderer.exists("devreload/classpath-only"));
+            assertTrue(get(client, "/devreload/classpath-only").contains("<name>Sergio</name>"));
+        }
+    }
+
+    @Test
     void inDevelopmentModeAViewAboveTheViewsFolderIsReadNeitherFromASourceRootNorFromTheClassPath() throws IOException {
         // outside-views.html is at the root of the test class path, above the views folder
         try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC));
@@ -202,6 +216,12 @@ class ThymeleafDevReloadTest {
         @Get("/invoice")
         Map<String, Object> invoice() {
             return Map.of();
+        }
+
+        @View("devreload/classpath-only.xml")
+        @Get("/classpath-only")
+        Map<String, Object> classpathOnly() {
+            return Map.of("name", "Sergio");
         }
 
         @View("../outside-views")

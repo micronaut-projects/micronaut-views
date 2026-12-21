@@ -78,13 +78,25 @@ final class SourceRootsTemplateResolver extends ClassLoaderTemplateResolver {
      * @return The file, if a source root holds it
      */
     Optional<Path> findInSourceRoots(String template) {
-        String resourceName = computeResourceName(null, null, template, getPrefix(), getSuffix(), getForceSuffix(),
-            getTemplateAliases(), null);
-        String relative = relativeToPrefix(resourceName);
+        String relative = relativeToPrefix(resourceName(template));
         if (relative == null || ViewsSourceRoots.climbsOut(relative)) {
             return Optional.empty();
         }
         return sourceRoots.resolve(relative, null);
+    }
+
+    /**
+     * The resource name this resolver reads a template from, on the class path as under a source root: the prefix,
+     * the template, and the suffix as the resolver applies it, such as {@code views/layout.xml} for
+     * {@code layout.xml}, whose extension Thymeleaf recognizes, and {@code views/invoice.v2.html} for
+     * {@code invoice.v2}.
+     *
+     * @param template The template name
+     * @return The resource name
+     */
+    String resourceName(String template) {
+        return computeResourceName(null, null, template, getPrefix(), getSuffix(), getForceSuffix(),
+            getTemplateAliases(), null);
     }
 
     /**

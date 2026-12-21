@@ -62,6 +62,9 @@ final class SourceRootsCodeResolver implements CodeResolver {
     // jte recompiles a template when a stamp is later than the one it compiled with, so the stamps of changes
     // start after any time of a file, which the dynamic source directory still reports
     private final AtomicLong stamp = new AtomicLong(1L << 62);
+    // where each template was last read from: when that changes, as when the dynamic source directory gains a template
+    // that was compiled from the class path, its stamp moves on, so that jte compiles it from where it is read now
+    private final Map<String, Origin> origins = new ConcurrentHashMap<>();
 
     /**
      * @param sourceRoots The views source roots
@@ -169,10 +172,20 @@ final class SourceRootsCodeResolver implements CodeResolver {
         if (ViewsSourceRoots.climbsOut(name)) {
             return 0L;
         }
+        Optional<Path> dynamic = Optional.empty();
+        Origin origin;
         if (sourceRoots.resolve(name, null).isPresent()) {
-            return stamps.getOrDefault(name, 0L);
+            origin = Origin.SOURCE_ROOTS;
+        } else {
+            dynamic = dynamicFile(name);
+            origin = dynamic.isPresent() ? Origin.DYNAMIC_SOURCE : Origin.CLASS_PATH;
         }
-        Optional<Path> dynamic = dynamicFile(name);
+        Origin previous = origins.put(name, origin);
+        if (previous != null && previous != origin) {
+            // the template is read from elsewhere now: compiled again from there, whatever the time of its file
+            stamps.put(name, stamp.incrementAndGet());
+            dynamicTimes.remove(name);
+        }
         if (dynamic.isPresent()) {
             // not watched: jte follows the time of the file, as the dynamic mode did; the time as of the last
             // refresh, which SourceTemplates makes before it compiles
@@ -183,7 +196,7 @@ final class SourceRootsCodeResolver implements CodeResolver {
             // now, is followed too, so that it is compiled under the write lock rather than within a render
             fileTimes.computeIfAbsent(name, this::fileTime);
         }
-        // a template that went from the source roots is compiled again from the class path
+        // a template of the source roots, or one compiled from the class path, keeps its stamp until a change moves it
         return stamps.getOrDefault(name, 0L);
     }
 
@@ -255,5 +268,14 @@ final class SourceRootsCodeResolver implements CodeResolver {
         } catch (IOException e) {
             return Optional.empty();
         }
+    }
+
+    /**
+     * Where a template is read from.
+     */
+    private enum Origin {
+        SOURCE_ROOTS,
+        DYNAMIC_SOURCE,
+        CLASS_PATH
     }
 }

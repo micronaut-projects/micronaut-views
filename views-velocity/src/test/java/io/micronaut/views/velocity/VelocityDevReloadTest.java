@@ -64,6 +64,21 @@ class VelocityDevReloadTest {
     }
 
     @Test
+    void inDevelopmentModeATemplateOnlyInTheSourceRootsRendersWhenTheViewsFolderIsTheRoot() throws IOException {
+        // no such template on the class path
+        Path page = write("devreload/page.vm", "<p>root folder $name</p>");
+        try (EmbeddedServer server = ApplicationContext.run(EmbeddedServer.class, Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC,
+                "micronaut.views.folder", "/"));
+             HttpClient client = HttpClient.create(server.getURL())) {
+            ApplicationContext context = server.getApplicationContext();
+            notify(context, List.of(page), List.of(), true);
+            assertTrue(context.getBean(VelocityViewsRenderer.class).exists("devreload/page"));
+            String body = get(client, "/devreload/page");
+            assertTrue(body.contains("root folder Sergio"), body);
+        }
+    }
+
+    @Test
     void outsideDevelopmentModeTemplatesAreReadFromTheClassPath() throws IOException {
         Path home = write("home.vm", "<p>from the source root</p>");
         write("devreload/page.vm", "<p>one $name</p>");
