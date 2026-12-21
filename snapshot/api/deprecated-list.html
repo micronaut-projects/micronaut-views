@@ -82,13 +82,43 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateEngine(org.thymeleaf.templateresolver.ITemplateResolver,org.thymeleaf.context.IEngineContextFactory,org.thymeleaf.linkbuilder.ILinkBuilder,io.micronaut.views.thymeleaf.MessageSourceMessageResolver)">io.micronaut.views.thymeleaf.ThymeleafFactory.templateEngine<wbr>(ITemplateResolver, IEngineContextFactory, ILinkBuilder, MessageSourceMessageResolver)</a></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/handlebars/HandlebarsFactory.html#handlebars()">io.micronaut.views.handlebars.HandlebarsFactory.handlebars()</a></div>
 <div class="col-last even-row-color">
+<div class="block">Use <a href="io/micronaut/views/handlebars/HandlebarsFactory.html#handlebars(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>HandlebarsFactory.handlebars(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html#getDynamicSourcePath()">io.micronaut.views.jte.JteViewsRendererConfiguration.getDynamicSourcePath()</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Run the application in development mode (micronaut-dev) instead, which reads templates from the
+views source roots (<code>micronaut.dev.resources.views</code> or <code>micronaut.views.source-roots</code>).</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html#isDynamic()">io.micronaut.views.jte.JteViewsRendererConfiguration.isDynamic()</a></div>
+<div class="col-last even-row-color">
+<div class="block">Run the application in development mode (micronaut-dev) instead, where templates of the views
+source roots are compiled at runtime and compiled again after an edit.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#getDynamicSourcePath()">io.micronaut.views.jte.JteViewsRendererConfigurationProperties.getDynamicSourcePath()</a></div>
+<div class="col-last odd-row-color"></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#isDynamic()">io.micronaut.views.jte.JteViewsRendererConfigurationProperties.isDynamic()</a></div>
+<div class="col-last even-row-color"></div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#setDynamic(boolean)">io.micronaut.views.jte.JteViewsRendererConfigurationProperties.setDynamic<wbr>(boolean)</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Run the application in development mode instead.</div>
+</div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#setDynamicSourcePath(java.lang.String)">io.micronaut.views.jte.JteViewsRendererConfigurationProperties.setDynamicSourcePath<wbr>(String)</a></div>
+<div class="col-last even-row-color">
+<div class="block">Run the application in development mode instead.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateEngine(org.thymeleaf.templateresolver.ITemplateResolver,org.thymeleaf.context.IEngineContextFactory,org.thymeleaf.linkbuilder.ILinkBuilder,io.micronaut.views.thymeleaf.MessageSourceMessageResolver)">io.micronaut.views.thymeleaf.ThymeleafFactory.templateEngine<wbr>(ITemplateResolver, IEngineContextFactory, ILinkBuilder, MessageSourceMessageResolver)</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <code>ThymeleafFactory.templateEngine(ITemplateResolver, IEngineContextFactory, ILinkBuilder, MessageSourceMessageResolver, HttpServerRequestExpressionDialect)</code> instead.</div>
 </div>
-<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration)">io.micronaut.views.thymeleaf.ThymeleafFactory.templateResolver<wbr>(ViewsConfiguration, ThymeleafViewsRendererConfiguration)</a></div>
-<div class="col-last odd-row-color">
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration)">io.micronaut.views.thymeleaf.ThymeleafFactory.templateResolver<wbr>(ViewsConfiguration, ThymeleafViewsRendererConfiguration)</a></div>
+<div class="col-last even-row-color">
 <div class="block">Use <a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>ThymeleafFactory.templateResolver(ViewsConfiguration, ThymeleafViewsRendererConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/velocity/VelocityFactory.html#getVelocityEngine()">io.micronaut.views.velocity.VelocityFactory.getVelocityEngine()</a></div>
+<div class="col-last odd-row-color">
+<div class="block">Use <a href="io/micronaut/views/velocity/VelocityFactory.html#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>VelocityFactory.getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
 </div>
 </div>
 </div>
@@ -101,8 +131,12 @@ loadScripts(document, 'script');</script>
 <div class="summary-table two-column-summary">
 <div class="table-header col-first">Constructor</div>
 <div class="table-header col-last">Description</div>
-<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService)">io.micronaut.views.pebble.PebbleEngineFactory<wbr>(ViewsConfiguration, PebbleConfiguration, Optional&lt;Loader&lt;?&gt;&gt;, Optional&lt;Syntax&gt;, Optional&lt;MethodAccessValidator&gt;, List&lt;Extension&gt;, ExecutorService)</a></div>
+<div class="col-summary-item-name even-row-color"><a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,java.lang.String,io.micronaut.core.io.scan.ClassPathResourceLoader)">io.micronaut.views.freemarker.FreemarkerViewsRendererConfigurationProperties<wbr>(ViewsConfiguration, String, ClassPathResourceLoader)</a></div>
 <div class="col-last even-row-color">
+<div class="block">Use <a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,java.lang.String,io.micronaut.core.io.scan.ClassPathResourceLoader,io.micronaut.views.ViewsSourceRoots)"><code>FreemarkerViewsRendererConfigurationProperties(ViewsConfiguration, String, ClassPathResourceLoader, ViewsSourceRoots)</code></a> instead.</div>
+</div>
+<div class="col-summary-item-name odd-row-color"><a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService)">io.micronaut.views.pebble.PebbleEngineFactory<wbr>(ViewsConfiguration, PebbleConfiguration, Optional&lt;Loader&lt;?&gt;&gt;, Optional&lt;Syntax&gt;, Optional&lt;MethodAccessValidator&gt;, List&lt;Extension&gt;, ExecutorService)</a></div>
+<div class="col-last odd-row-color">
 <div class="block">Use <a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>PebbleEngineFactory(ViewsConfiguration, PebbleConfiguration, Optional, Optional, Optional, List, ExecutorService, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
 </div>
 </div>

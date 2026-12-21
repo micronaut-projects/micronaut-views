@@ -1143,6 +1143,10 @@ development mode reads such a name neither from a source root nor from the class
 <dd>
 <div class="block">Extension separator.</div>
 </dd>
+<dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRenderer.html#extensions()" class="member-name-link">extensions()</a> - Method in class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRenderer.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRenderer</a></dt>
+<dd>
+<div class="block">None, to watch every views file: a template may include or import another named with any extension.</div>
+</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleViewsRenderer.html#extensions()" class="member-name-link">extensions()</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleViewsRenderer.html" title="class in io.micronaut.views.pebble">PebbleViewsRenderer</a></dt>
 <dd>
 <div class="block">None, to watch every views file: the default extension is only appended to a name without one, and a
@@ -1278,7 +1282,14 @@ Thymeleaf.</div>
 </dd>
 <dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,java.lang.String,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">FreemarkerViewsRendererConfigurationProperties(ViewsConfiguration, String, ClassPathResourceLoader)</a> - Constructor for class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">Default contructor.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,java.lang.String,io.micronaut.core.io.scan.ClassPathResourceLoader,io.micronaut.views.ViewsSourceRoots)"><code>FreemarkerViewsRendererConfigurationProperties(ViewsConfiguration, String, ClassPathResourceLoader, ViewsSourceRoots)</code></a> instead.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,java.lang.String,io.micronaut.core.io.scan.ClassPathResourceLoader,io.micronaut.views.ViewsSourceRoots)" class="member-name-link">FreemarkerViewsRendererConfigurationProperties(ViewsConfiguration, String, ClassPathResourceLoader, ViewsSourceRoots)</a> - Constructor for class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRendererConfigurationProperties</a></dt>
+<dd>
+<div class="block">In development mode, templates are read from the views source roots ahead of the class path, so that an
+edit is rendered without a copy step.</div>
 </dd>
 </dl>
 <h2 class="title" id="I:G">G</h2>
@@ -1559,16 +1570,22 @@ Thymeleaf.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html#getDynamicPath()" class="member-name-link">getDynamicPath()</a> - Method in interface io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html" title="interface in io.micronaut.views.jte">JteViewsRendererConfiguration</a></dt>
 <dd>
-<div class="block">When using dynamic templates, the root directory to write generated source and classes under.</div>
+<div class="block">When compiling templates at runtime, in development mode or with dynamic templates, the root directory to
+write generated source and classes under.</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#getDynamicPath()" class="member-name-link">getDynamicPath()</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html#getDynamicSourcePath()" class="member-name-link">getDynamicSourcePath()</a> - Method in interface io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html" title="interface in io.micronaut.views.jte">JteViewsRendererConfiguration</a></dt>
 <dd>
-<div class="block">When using dynamic templates, the root source directory to search.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Run the application in development mode (micronaut-dev) instead, which reads templates from the
+views source roots (<code>micronaut.dev.resources.views</code> or <code>micronaut.views.source-roots</code>).</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#getDynamicSourcePath()" class="member-name-link">getDynamicSourcePath()</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+</dd>
 <dt><a href="io/micronaut/views/thymeleaf/webexpression/HttpServerRequestExpressionDialect.html#getExpressionObjectFactory()" class="member-name-link">getExpressionObjectFactory()</a> - Method in class io.micronaut.views.thymeleaf.webexpression.<a href="io/micronaut/views/thymeleaf/webexpression/HttpServerRequestExpressionDialect.html" title="class in io.micronaut.views.thymeleaf.webexpression">HttpServerRequestExpressionDialect</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/soy/SoyViewsRendererConfiguration.html#getFileSet()" class="member-name-link">getFileSet()</a> - Method in interface io.micronaut.views.soy.<a href="io/micronaut/views/soy/SoyViewsRendererConfiguration.html" title="interface in io.micronaut.views.soy">SoyViewsRendererConfiguration</a></dt>
@@ -1787,7 +1804,16 @@ source directory of the views folder, such as <code>src/main/resources/views</co
 <dt><a href="io/micronaut/views/turbo/Loading.html#getValue()" class="member-name-link">getValue()</a> - Method in enum class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/Loading.html" title="enum class in io.micronaut.views.turbo">Loading</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/velocity/VelocityFactory.html#getVelocityEngine()" class="member-name-link">getVelocityEngine()</a> - Method in class io.micronaut.views.velocity.<a href="io/micronaut/views/velocity/VelocityFactory.html" title="class in io.micronaut.views.velocity">VelocityFactory</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/views/velocity/VelocityFactory.html#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>VelocityFactory.getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/views/velocity/VelocityFactory.html#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</a> - Method in class io.micronaut.views.velocity.<a href="io/micronaut/views/velocity/VelocityFactory.html" title="class in io.micronaut.views.velocity">VelocityFactory</a></dt>
+<dd>
+<div class="block">In development mode, the engine reads the templates of the views folder from the views source roots ahead of
+the class path, and the class path through the application's class loader.</div>
+</dd>
 <dt><a href="io/micronaut/views/ModelAndView.html#getView()" class="member-name-link">getView()</a> - Method in class io.micronaut.views.<a href="io/micronaut/views/ModelAndView.html" title="class in io.micronaut.views">ModelAndView</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/turbo/TurboFrame.html#getVisitAction()" class="member-name-link">getVisitAction()</a> - Method in class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/TurboFrame.html" title="class in io.micronaut.views.turbo">TurboFrame</a></dt>
@@ -1812,7 +1838,16 @@ source directory of the views folder, such as <code>src/main/resources/views</co
 <dt><a href="io/micronaut/views/handlebars/HandlebarsViewsRenderer.html#handlebars" class="member-name-link">handlebars</a> - Variable in class io.micronaut.views.handlebars.<a href="io/micronaut/views/handlebars/HandlebarsViewsRenderer.html" title="class in io.micronaut.views.handlebars">HandlebarsViewsRenderer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/handlebars/HandlebarsFactory.html#handlebars()" class="member-name-link">handlebars()</a> - Method in class io.micronaut.views.handlebars.<a href="io/micronaut/views/handlebars/HandlebarsFactory.html" title="class in io.micronaut.views.handlebars">HandlebarsFactory</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/views/handlebars/HandlebarsFactory.html#handlebars(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>HandlebarsFactory.handlebars(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/views/handlebars/HandlebarsFactory.html#handlebars(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">handlebars(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</a> - Method in class io.micronaut.views.handlebars.<a href="io/micronaut/views/handlebars/HandlebarsFactory.html" title="class in io.micronaut.views.handlebars">HandlebarsFactory</a></dt>
+<dd>
+<div class="block">In development mode, the engine reads the templates of the views folder from the views source roots ahead of
+the class path, and the class path through the application's class loader.</div>
+</dd>
 <dt><a href="io/micronaut/views/handlebars/HandlebarsFactory.html" class="type-name-link" title="class in io.micronaut.views.handlebars">HandlebarsFactory</a> - Class in <a href="io/micronaut/views/handlebars/package-summary.html">io.micronaut.views.handlebars</a></dt>
 <dd>
 <div class="block">Factory for handlebars beans.</div>
@@ -2783,10 +2818,15 @@ as Flask does.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html#isDynamic()" class="member-name-link">isDynamic()</a> - Method in interface io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfiguration.html" title="interface in io.micronaut.views.jte">JteViewsRendererConfiguration</a></dt>
 <dd>
-<div class="block">Use dynamic/hot reload templates.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Run the application in development mode (micronaut-dev) instead, where templates of the views
+source roots are compiled at runtime and compiled again after an edit.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#isDynamic()" class="member-name-link">isDynamic()</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span></div>
+</dd>
 <dt><a href="io/micronaut/views/csp/CspConfiguration.html#isEnabled()" class="member-name-link">isEnabled()</a> - Method in class io.micronaut.views.csp.<a href="io/micronaut/views/csp/CspConfiguration.html" title="class in io.micronaut.views.csp">CspConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/fields/render/FormElementRendererConfigurationProperties.html#isEnabled()" class="member-name-link">isEnabled()</a> - Method in class io.micronaut.views.fields.render.<a href="io/micronaut/views/fields/render/FormElementRendererConfigurationProperties.html" title="class in io.micronaut.views.fields.render">FormElementRendererConfigurationProperties</a></dt>
@@ -4107,6 +4147,11 @@ context-bound module state without assuming that a source change permits closing
 <dd>
 <div class="block">Initiates a Page Refresh to render new content with morphing.</div>
 </dd>
+<dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRenderer.html#reload(io.micronaut.context.watch.ResourceChange)" class="member-name-link">reload(ResourceChange)</a> - Method in class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRenderer.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRenderer</a></dt>
+<dd>
+<div class="block">Clears the template cache of the configuration, so that every template is read again: a template may be
+included or imported by others.</div>
+</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleViewsRenderer.html#reload(io.micronaut.context.watch.ResourceChange)" class="member-name-link">reload(ResourceChange)</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleViewsRenderer.html" title="class in io.micronaut.views.pebble">PebbleViewsRenderer</a></dt>
 <dd>
 <div class="block">Invalidates the compiled templates and the tag cache of the engine: a template may be extended or
@@ -4696,15 +4741,20 @@ as Flask does.</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#setDynamic(boolean)" class="member-name-link">setDynamic(boolean)</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">Whether to enable dynamic reloading of templates.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Run the application in development mode instead.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#setDynamicPath(java.lang.String)" class="member-name-link">setDynamicPath(String)</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">Root directory under which to write generated source and class files.</div>
+<div class="block">Root directory under which to write generated source and class files of the templates compiled at runtime, in
+development mode or with the dynamic mode.</div>
 </dd>
 <dt><a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html#setDynamicSourcePath(java.lang.String)" class="member-name-link">setDynamicSourcePath(String)</a> - Method in class io.micronaut.views.jte.<a href="io/micronaut/views/jte/JteViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.jte">JteViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">When using dynamic templates, the root source directory to search.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Run the application in development mode instead.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/csp/CspConfiguration.html#setEnabled(boolean)" class="member-name-link">setEnabled(boolean)</a> - Method in class io.micronaut.views.csp.<a href="io/micronaut/views/csp/CspConfiguration.html" title="class in io.micronaut.views.csp">CspConfiguration</a></dt>
 <dd>

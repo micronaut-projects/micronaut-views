@@ -64,6 +64,7 @@ loadScripts(document, 'script');</script>
 <li><a href="#method-detail" tabindex="0">Method Details</a>
 <ol class="toc-list">
 <li><a href="#getVelocityEngine()" tabindex="0">getVelocityEngine()</a></li>
+<li><a href="#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" tabindex="0">getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</a></li>
 </ol>
 </li>
 </ol>
@@ -111,15 +112,27 @@ loadScripts(document, 'script');</script>
 <section class="method-summary" id="method-summary">
 <h2>Method Summary</h2>
 <div id="method-summary-table">
-<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button></div>
+<div class="table-tabs" role="tablist" aria-orientation="horizontal"><button id="method-summary-table-tab0" role="tab" aria-selected="true" aria-controls="method-summary-table.tabpanel" tabindex="0" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table', 3)" class="active-table-tab">All Methods</button><button id="method-summary-table-tab2" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab2', 3)" class="table-tab">Instance Methods</button><button id="method-summary-table-tab4" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab4', 3)" class="table-tab">Concrete Methods</button><button id="method-summary-table-tab6" role="tab" aria-selected="false" aria-controls="method-summary-table.tabpanel" tabindex="-1" onkeydown="switchTab(event)" onclick="show('method-summary-table', 'method-summary-table-tab6', 3)" class="table-tab">Deprecated Methods</button></div>
 <div id="method-summary-table.tabpanel" role="tabpanel" aria-labelledby="method-summary-table-tab0">
 <div class="summary-table three-column-summary">
 <div class="table-header col-first">Modifier and Type</div>
 <div class="table-header col-second">Method</div>
 <div class="table-header col-last">Description</div>
-<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.apache.velocity.app.VelocityEngine</code></div>
-<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getVelocityEngine()" class="member-name-link">getVelocityEngine</a>()</code></div>
-<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">&nbsp;</div>
+<div class="col-first even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code>org.apache.velocity.app.VelocityEngine</code></div>
+<div class="col-second even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6"><code><a href="#getVelocityEngine()" class="member-name-link">getVelocityEngine</a>()</code></div>
+<div class="col-last even-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4 method-summary-table-tab6">
+<div class="block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+</div>
+<div class="col-first odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code>org.apache.velocity.app.VelocityEngine</code></div>
+<div class="col-second odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4"><code><a href="#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">getVelocityEngine</a><wbr>(<a href="../ViewsConfiguration.html" title="interface in io.micronaut.views">ViewsConfiguration</a>&nbsp;viewsConfiguration,
+ <a href="../ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a>&nbsp;sourceRoots,
+ io.micronaut.core.io.scan.ClassPathResourceLoader&nbsp;resourceLoader)</code></div>
+<div class="col-last odd-row-color method-summary-table method-summary-table-tab2 method-summary-table-tab4">
+<div class="block">In development mode, the engine reads the templates of the views folder from the views source roots ahead of
+the class path, and the class path through the application's class loader.</div>
+</div>
 </div>
 </div>
 </div>
@@ -157,11 +170,38 @@ loadScripts(document, 'script');</script>
 <section class="detail" id="getVelocityEngine()">
 <h3>getVelocityEngine</h3>
 <div class="horizontal-scroll">
-<div class="member-signature"><span class="annotations">@Singleton
+<div class="member-signature"><span class="annotations"><a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html" title="class or interface in java.lang" class="external-link">@Deprecated</a>(<a href="https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/Deprecated.html#since()" title="class or interface in java.lang" class="external-link">since</a>="6.4.0")
 </span><span class="modifiers">public</span>&nbsp;<span class="return-type">org.apache.velocity.app.VelocityEngine</span>&nbsp;<span class="element-name">getVelocityEngine</span>()</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="#getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>getVelocityEngine(ViewsConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
 <dl class="notes">
 <dt>Returns:</dt>
 <dd>The velocity engine</dd>
+</dl>
+</div>
+</section>
+</li>
+<li>
+<section class="detail" id="getVelocityEngine(io.micronaut.views.ViewsConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)">
+<h3>getVelocityEngine</h3>
+<div class="horizontal-scroll">
+<div class="member-signature"><span class="annotations">@Singleton
+</span><span class="modifiers">public</span>&nbsp;<span class="return-type">org.apache.velocity.app.VelocityEngine</span>&nbsp;<span class="element-name">getVelocityEngine</span><wbr><span class="parameters">(<a href="../ViewsConfiguration.html" title="interface in io.micronaut.views">ViewsConfiguration</a>&nbsp;viewsConfiguration,
+ <a href="../ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a>&nbsp;sourceRoots,
+ io.micronaut.core.io.scan.ClassPathResourceLoader&nbsp;resourceLoader)</span></div>
+<div class="block">In development mode, the engine reads the templates of the views folder from the views source roots ahead of
+the class path, and the class path through the application's class loader. Otherwise it reads them from the
+class path, as before.</div>
+<dl class="notes">
+<dt>Parameters:</dt>
+<dd><code>viewsConfiguration</code> - The views configuration</dd>
+<dd><code>sourceRoots</code> - The views source roots</dd>
+<dd><code>resourceLoader</code> - The class path resource loader</dd>
+<dt>Returns:</dt>
+<dd>The velocity engine</dd>
+<dt>Since:</dt>
+<dd>6.4.0</dd>
 </dl>
 </div>
 </section>
