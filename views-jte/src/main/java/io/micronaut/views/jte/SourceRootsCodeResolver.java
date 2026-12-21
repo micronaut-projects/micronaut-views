@@ -1,0 +1,230 @@
+/*
+ * Copyright 2017-2026 original authors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * https://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.micronaut.views.jte;
+
+import gg.jte.CodeResolver;
+import io.micronaut.context.watch.ResourceChange;
+import io.micronaut.core.annotation.Internal;
+import io.micronaut.views.ViewsSourceRoots;
+import org.jspecify.annotations.Nullable;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+/**
+ * The code resolver of development mode: a template under a {@link ViewsSourceRoots views source root} is read
+ * from there, then from a deprecated dynamic source directory, then from the class path.
+ *
+ * <p>A template of the source roots is compiled again only once a change reports it: its last modification is a
+ * stamp that {@link #changed(ResourceChange)} moves on, not the time of the file. On every render, jte compares the
+ * stamps of a template and of the templates it uses with those it compiled them with, so an edited layout
+ * recompiles the pages that use it.</p>
+ *
+ * @author graemerocher
+ * @since 6.4.0
+ */
+@Internal
+final class SourceRootsCodeResolver implements CodeResolver {
+
+    private final ViewsSourceRoots sourceRoots;
+    private final @Nullable Path dynamicSource;
+    private final CodeResolver classPath;
+    private final Map<String, Long> stamps = new ConcurrentHashMap<>();
+    // the time of a file of the dynamic source directory when its stamp was last moved on: a template whose stamp a
+    // change moved, once it went from the source roots, follows the time of that file from then on
+    private final Map<String, Long> dynamicTimes = new ConcurrentHashMap<>();
+    // jte recompiles a template when a stamp is later than the one it compiled with, so the stamps of changes
+    // start after any time of a file, which the dynamic source directory still reports
+    private final AtomicLong stamp = new AtomicLong(1L << 62);
+    // where each template was last read from: when that changes, as when the dynamic source directory gains a template
+    // that was compiled from the class path, its stamp moves on, so that jte compiles it from where it is read now
+    private final Map<String, Origin> origins = new ConcurrentHashMap<>();
+
+    /**
+     * @param sourceRoots The views source roots
+     * @param dynamicSource The source directory of the deprecated dynamic mode, read after the source roots
+     * @param classPath The resolver of the class path
+     */
+    SourceRootsCodeResolver(ViewsSourceRoots sourceRoots, @Nullable Path dynamicSource, CodeResolver classPath) {
+        this.sourceRoots = sourceRoots;
+        this.dynamicSource = dynamicSource == null ? null : dynamicSource.toAbsolutePath().normalize();
+        this.classPath = classPath;
+    }
+
+    /**
+     * @param name The template name, such as {@code home.jte}
+     * @return Whether the template is read from a source directory rather than the class path
+     */
+    boolean isSource(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return false;
+        }
+        return sourceRoots.resolve(name, null).isPresent() || dynamicFile(name).isPresent();
+    }
+
+    /**
+     * Moves the stamp of every template a change reports, so that jte compiles it, and the templates that use
+     * it, again on their next render.
+     *
+     * @param change The change
+     */
+    void changed(ResourceChange change) {
+        List<Path> paths = new ArrayList<>(change.changed().size() + change.removed().size());
+        paths.addAll(change.changed());
+        paths.addAll(change.removed());
+        // a configured source root may lie below a watched root: the name is relative to every root holding the file
+        Set<Path> roots = new LinkedHashSet<>();
+        for (Path root : sourceRoots.roots()) {
+            roots.add(root.toAbsolutePath().normalize());
+        }
+        for (Path root : change.roots()) {
+            roots.add(root.toAbsolutePath().normalize());
+        }
+        for (Path path : paths) {
+            Path file = path.toAbsolutePath().normalize();
+            long next = stamp.incrementAndGet();
+            for (Path root : roots) {
+                if (file.startsWith(root) && !file.equals(root)) {
+                    stamps.put(root.relativize(file).toString().replace('\\', '/'), next);
+                }
+            }
+        }
+    }
+
+    @Override
+    public @Nullable String resolve(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            // neither a source directory nor the class path is read above the views folder
+            return null;
+        }
+        Optional<Path> source = sourceRoots.resolve(name, null).or(() -> dynamicFile(name));
+        if (source.isPresent()) {
+            try {
+                return Files.readString(source.get(), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new UncheckedIOException("Could not read template " + source.get(), e);
+            }
+        }
+        return classPath.resolve(name);
+    }
+
+    @Override
+    public long getLastModified(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return 0L;
+        }
+        Optional<Path> dynamic = Optional.empty();
+        Origin origin;
+        if (sourceRoots.resolve(name, null).isPresent()) {
+            origin = Origin.SOURCE_ROOTS;
+        } else {
+            dynamic = dynamicFile(name);
+            origin = dynamic.isPresent() ? Origin.DYNAMIC_SOURCE : Origin.CLASS_PATH;
+        }
+        Origin previous = origins.put(name, origin);
+        if (previous != null && previous != origin) {
+            // the template is read from elsewhere now: compiled again from there, whatever the time of its file
+            stamps.put(name, stamp.incrementAndGet());
+            dynamicTimes.remove(name);
+        }
+        if (dynamic.isPresent()) {
+            // not watched: jte follows the time of the file, as the dynamic mode did
+            return dynamicLastModified(name, dynamic.get());
+        }
+        // a template of the source roots, or one compiled from the class path, keeps its stamp until a change moves it
+        return stamps.getOrDefault(name, 0L);
+    }
+
+    @Override
+    public boolean exists(String name) {
+        if (ViewsSourceRoots.climbsOut(name)) {
+            return false;
+        }
+        return isSource(name) || classPath.exists(name);
+    }
+
+    /**
+     * The last modification of a template of the dynamic source directory: the time of its file, unless a change
+     * moved its stamp past any time, as for a template that went from the source roots. The stamp is then moved on
+     * whenever the time of the file changes, so that each edit of the file is compiled again.
+     *
+     * @param name The template name
+     * @param file Its file in the dynamic source directory
+     * @return The last modification
+     */
+    private long dynamicLastModified(String name, Path file) {
+        long time;
+        try {
+            time = Files.getLastModifiedTime(file).toMillis();
+        } catch (IOException e) {
+            time = 0L;
+        }
+        Long moved = stamps.get(name);
+        if (moved == null) {
+            return time;
+        }
+        Long seen = dynamicTimes.put(name, time);
+        if (seen != null && seen != time) {
+            long next = stamp.incrementAndGet();
+            stamps.put(name, next);
+            return next;
+        }
+        return moved;
+    }
+
+    /**
+     * A template of the dynamic source directory: never one above it, whether named so or reached through a link out
+     * of it.
+     *
+     * @param name The template name
+     * @return Its file, if the directory holds it
+     */
+    private Optional<Path> dynamicFile(String name) {
+        Path root = dynamicSource;
+        if (root == null || ViewsSourceRoots.climbsOut(name)) {
+            return Optional.empty();
+        }
+        Path file = root.resolve(name).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            return Optional.empty();
+        }
+        try {
+            return file.toRealPath().startsWith(root.toRealPath()) ? Optional.of(file) : Optional.empty();
+        } catch (IOException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Where a template is read from.
+     */
+    private enum Origin {
+        SOURCE_ROOTS,
+        DYNAMIC_SOURCE,
+        CLASS_PATH
+    }
+}
