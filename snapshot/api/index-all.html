@@ -489,6 +489,11 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block">Empties the pool.</div>
 </dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html#climbsOut(java.lang.String)" class="member-name-link">climbsOut(String)</a> - Static method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
+<dd>
+<div class="block">Whether a view name climbs above the views folder, such as <code>../application.yml</code>: an engine of
+development mode reads such a name neither from a source root nor from the class path.</div>
+</dd>
 <dt><a href="io/micronaut/views/react/util/BeanPool.Handle.html#close()" class="member-name-link">close()</a> - Method in interface io.micronaut.views.react.util.<a href="io/micronaut/views/react/util/BeanPool.Handle.html" title="interface in io.micronaut.views.react.util">BeanPool.Handle</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/react/util/JavaUtilLoggingToSLF4J.html#close()" class="member-name-link">close()</a> - Method in class io.micronaut.views.react.util.<a href="io/micronaut/views/react/util/JavaUtilLoggingToSLF4J.html" title="class in io.micronaut.views.react.util">JavaUtilLoggingToSLF4J</a></dt>
@@ -1138,6 +1143,16 @@ loadScripts(document, 'script');</script>
 <dd>
 <div class="block">Extension separator.</div>
 </dd>
+<dt><a href="io/micronaut/views/pebble/PebbleViewsRenderer.html#extensions()" class="member-name-link">extensions()</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleViewsRenderer.html" title="class in io.micronaut.views.pebble">PebbleViewsRenderer</a></dt>
+<dd>
+<div class="block">None, to watch every views file: the default extension is only appended to a name without one, and a
+template may extend or import another named with any extension, such as <code>layout.peb</code>.</div>
+</dd>
+<dt><a href="io/micronaut/views/ReloadableViewsRenderer.html#extensions()" class="member-name-link">extensions()</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ReloadableViewsRenderer.html" title="interface in io.micronaut.views">ReloadableViewsRenderer</a></dt>
+<dd>
+<div class="block">The extensions of the templates this renderer reads, without the dot, such as <code>html</code> for
+Thymeleaf.</div>
+</dd>
 </dl>
 <h2 class="title" id="I:F">F</h2>
 <dl class="index">
@@ -1667,6 +1682,16 @@ improvements that you want to enable were already implemented.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/react/ReactViewsRendererConfiguration.html#getServerBundlePath()" class="member-name-link">getServerBundlePath()</a> - Method in interface io.micronaut.views.react.<a href="io/micronaut/views/react/ReactViewsRendererConfiguration.html" title="interface in io.micronaut.views.react">ReactViewsRendererConfiguration</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/ViewsConfiguration.html#getSourceRoots()" class="member-name-link">getSourceRoots()</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsConfiguration.html" title="interface in io.micronaut.views">ViewsConfiguration</a></dt>
+<dd>
+<div class="block">The directories view sources are read from in development mode, ahead of the class path, each the
+source directory of the <a href="io/micronaut/views/ViewsConfiguration.html#getFolder()"><code>views folder</code></a>, such as <code>src/main/resources/views</code>.</div>
+</dd>
+<dt><a href="io/micronaut/views/ViewsConfigurationProperties.html#getSourceRoots()" class="member-name-link">getSourceRoots()</a> - Method in class io.micronaut.views.<a href="io/micronaut/views/ViewsConfigurationProperties.html" title="class in io.micronaut.views">ViewsConfigurationProperties</a></dt>
+<dd>
+<div class="block">The directories view sources are read from in development mode, ahead of the class path, each the
+source directory of the views folder, such as <code>src/main/resources/views</code>.</div>
+</dd>
 <dt><a href="io/micronaut/views/turbo/TurboFrame.html#getSrc()" class="member-name-link">getSrc()</a> - Method in class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/TurboFrame.html" title="class in io.micronaut.views.turbo">TurboFrame</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/thymeleaf/ThymeleafViewsRendererConfiguration.html#getSuffix()" class="member-name-link">getSuffix()</a> - Method in interface io.micronaut.views.thymeleaf.<a href="io/micronaut/views/thymeleaf/ThymeleafViewsRendererConfiguration.html" title="interface in io.micronaut.views.thymeleaf">ThymeleafViewsRendererConfiguration</a></dt>
@@ -2816,6 +2841,8 @@ as Flask does.</div>
 <dd>
 <div class="block">Whether view rendering is enabled.</div>
 </dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html#isEnabled()" class="member-name-link">isEnabled()</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/csp/CspConfiguration.html#isForceSecureRandomEnabled()" class="member-name-link">isForceSecureRandomEnabled()</a> - Method in class io.micronaut.views.csp.<a href="io/micronaut/views/csp/CspConfiguration.html" title="class in io.micronaut.views.csp">CspConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleConfiguration.html#isGreedyMatchMethod()" class="member-name-link">isGreedyMatchMethod()</a> - Method in interface io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleConfiguration.html" title="interface in io.micronaut.views.pebble">PebbleConfiguration</a></dt>
@@ -3656,6 +3683,8 @@ Micronaut.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/csp/CspFilter.html#NONCE_TOKEN" class="member-name-link">NONCE_TOKEN</a> - Static variable in class io.micronaut.views.csp.<a href="io/micronaut/views/csp/CspFilter.html" title="class in io.micronaut.views.csp">CspFilter</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html#none()" class="member-name-link">none()</a> - Static method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/ViewUtils.html#normalizeFile(java.lang.String,java.lang.String)" class="member-name-link">normalizeFile(String, String)</a> - Static method in class io.micronaut.views.<a href="io/micronaut/views/ViewUtils.html" title="class in io.micronaut.views">ViewUtils</a></dt>
 <dd>
 <div class="block">Returns a path that is converted to unix style file separators
@@ -3813,6 +3842,12 @@ separators that starts and ends with a "/".</div>
 <dt><a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List)" class="member-name-link">PebbleEngineFactory(ViewsConfiguration, PebbleConfiguration, Optional, Optional, Optional, List)</a> - Constructor for class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleEngineFactory.html" title="class in io.micronaut.views.pebble">PebbleEngineFactory</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService)" class="member-name-link">PebbleEngineFactory(ViewsConfiguration, PebbleConfiguration, Optional, Optional, Optional, List, ExecutorService)</a> - Constructor for class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleEngineFactory.html" title="class in io.micronaut.views.pebble">PebbleEngineFactory</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>PebbleEngineFactory(ViewsConfiguration, PebbleConfiguration, Optional, Optional, Optional, List, ExecutorService, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/views/pebble/PebbleEngineFactory.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.pebble.PebbleConfiguration,java.util.Optional,java.util.Optional,java.util.Optional,java.util.List,java.util.concurrent.ExecutorService,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">PebbleEngineFactory(ViewsConfiguration, PebbleConfiguration, Optional, Optional, Optional, List, ExecutorService, ViewsSourceRoots, ClassPathResourceLoader)</a> - Constructor for class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleEngineFactory.html" title="class in io.micronaut.views.pebble">PebbleEngineFactory</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleLoader.html" class="type-name-link" title="class in io.micronaut.views.pebble">PebbleLoader</a> - Class in <a href="io/micronaut/views/pebble/package-summary.html">io.micronaut.views.pebble</a></dt>
 <dd>
@@ -4071,6 +4106,19 @@ context-bound module state without assuming that a source change permits closing
 <dt><a href="io/micronaut/views/turbo/TurboStreamAction.html#REFRESH" class="member-name-link">REFRESH</a> - Enum constant in enum class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/TurboStreamAction.html" title="enum class in io.micronaut.views.turbo">TurboStreamAction</a></dt>
 <dd>
 <div class="block">Initiates a Page Refresh to render new content with morphing.</div>
+</dd>
+<dt><a href="io/micronaut/views/pebble/PebbleViewsRenderer.html#reload(io.micronaut.context.watch.ResourceChange)" class="member-name-link">reload(ResourceChange)</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleViewsRenderer.html" title="class in io.micronaut.views.pebble">PebbleViewsRenderer</a></dt>
+<dd>
+<div class="block">Invalidates the compiled templates and the tag cache of the engine: a template may be extended or
+imported by others.</div>
+</dd>
+<dt><a href="io/micronaut/views/ReloadableViewsRenderer.html#reload(io.micronaut.context.watch.ResourceChange)" class="member-name-link">reload(ResourceChange)</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ReloadableViewsRenderer.html" title="interface in io.micronaut.views">ReloadableViewsRenderer</a></dt>
+<dd>
+<div class="block">Drops or recompiles what the change made stale.</div>
+</dd>
+<dt><a href="io/micronaut/views/ReloadableViewsRenderer.html" class="type-name-link" title="interface in io.micronaut.views">ReloadableViewsRenderer&lt;T,<wbr>R&gt;</a> - Interface in <a href="io/micronaut/views/package-summary.html">io.micronaut.views</a></dt>
+<dd>
+<div class="block">A renderer that caches what it compiled from templates, and can drop what an edit of them made stale.</div>
 </dd>
 <dt><a href="io/micronaut/views/fields/tck/SigninForm.html#rememberMe()" class="member-name-link">rememberMe()</a> - Method in record class io.micronaut.views.fields.tck.<a href="io/micronaut/views/fields/tck/SigninForm.html" title="class in io.micronaut.views.fields.tck">SigninForm</a></dt>
 <dd>
@@ -4412,6 +4460,10 @@ context-bound module state without assuming that a source change permits closing
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/fields/formelementresolvers/DefaultFormElementResolver.html#resolve(io.micronaut.core.beans.BeanProperty)" class="member-name-link">resolve(BeanProperty)</a> - Method in class io.micronaut.views.fields.formelementresolvers.<a href="io/micronaut/views/fields/formelementresolvers/DefaultFormElementResolver.html" title="class in io.micronaut.views.fields.formelementresolvers">DefaultFormElementResolver</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html#resolve(java.lang.String,java.lang.String)" class="member-name-link">resolve(String, String)</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
+<dd>
+<div class="block">Resolves a view to the source file that holds it.</div>
+</dd>
 <dt><a href="io/micronaut/views/thymeleaf/MessageSourceMessageResolver.html#resolveMessage(org.thymeleaf.context.ITemplateContext,java.lang.Class,java.lang.String,java.lang.Object%5B%5D)" class="member-name-link">resolveMessage(ITemplateContext, Class, String, Object[])</a> - Method in class io.micronaut.views.thymeleaf.<a href="io/micronaut/views/thymeleaf/MessageSourceMessageResolver.html" title="class in io.micronaut.views.thymeleaf">MessageSourceMessageResolver</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/DefaultViewsResolver.html#resolveView(io.micronaut.core.annotation.AnnotationMetadata,java.lang.Object)" class="member-name-link">resolveView(AnnotationMetadata, Object)</a> - Method in class io.micronaut.views.<a href="io/micronaut/views/DefaultViewsResolver.html" title="class in io.micronaut.views">DefaultViewsResolver</a></dt>
@@ -4498,6 +4550,8 @@ context-bound module state without assuming that a source change permits closing
 <dd>
 <div class="block">Creates a new instance of the Rocker writer output.</div>
 </dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html#roots()" class="member-name-link">roots()</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/fields/elements/TextareaFormElement.html#rows()" class="member-name-link">rows()</a> - Method in record class io.micronaut.views.fields.elements.<a href="io/micronaut/views/fields/elements/TextareaFormElement.html" title="class in io.micronaut.views.fields.elements">TextareaFormElement</a></dt>
 <dd>
 <div class="block">Returns the value of the <a href="./io/micronaut/views/fields/elements/TextareaFormElement.html#param-rows"><code>rows</code></a> record component.</div>
@@ -4799,6 +4853,11 @@ of Content-Security-Policy.</div>
 </dd>
 <dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#setSettings(java.util.Properties)" class="member-name-link">setSettings(Properties)</a> - Method in class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRendererConfigurationProperties</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/ViewsConfigurationProperties.html#setSourceRoots(java.util.List)" class="member-name-link">setSourceRoots(List)</a> - Method in class io.micronaut.views.<a href="io/micronaut/views/ViewsConfigurationProperties.html" title="class in io.micronaut.views">ViewsConfigurationProperties</a></dt>
+<dd>
+<div class="block">The directories view sources are read from in development mode, ahead of the class path, each the
+source directory of the views folder, such as <code>src/main/resources/views</code>.</div>
+</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html#setStrictVariables(boolean)" class="member-name-link">setStrictVariables(boolean)</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html" title="class in io.micronaut.views.pebble">PebbleConfigurationProperties</a></dt>
 <dd>
 <div class="block">Changes the strictVariables setting of the PebbleEngine.</div>
@@ -5003,6 +5062,12 @@ of Content-Security-Policy.</div>
 <dt><a href="io/micronaut/views/thymeleaf/ThymeleafViewsRenderer.html#templateResolver" class="member-name-link">templateResolver</a> - Variable in class io.micronaut.views.thymeleaf.<a href="io/micronaut/views/thymeleaf/ThymeleafViewsRenderer.html" title="class in io.micronaut.views.thymeleaf">ThymeleafViewsRenderer</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration)" class="member-name-link">templateResolver(ViewsConfiguration, ThymeleafViewsRendererConfiguration)</a> - Method in class io.micronaut.views.thymeleaf.<a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html" title="class in io.micronaut.views.thymeleaf">ThymeleafFactory</a></dt>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated, for removal: This API element is subject to removal in a future version.</span>
+<div class="deprecation-comment">Use <a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)"><code>ThymeleafFactory.templateResolver(ViewsConfiguration, ThymeleafViewsRendererConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</code></a> instead.</div>
+</div>
+</dd>
+<dt><a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html#templateResolver(io.micronaut.views.ViewsConfiguration,io.micronaut.views.thymeleaf.ThymeleafViewsRendererConfiguration,io.micronaut.views.ViewsSourceRoots,io.micronaut.core.io.scan.ClassPathResourceLoader)" class="member-name-link">templateResolver(ViewsConfiguration, ThymeleafViewsRendererConfiguration, ViewsSourceRoots, ClassPathResourceLoader)</a> - Method in class io.micronaut.views.thymeleaf.<a href="io/micronaut/views/thymeleaf/ThymeleafFactory.html" title="class in io.micronaut.views.thymeleaf">ThymeleafFactory</a></dt>
 <dd>
 <div class="block">Constructs the template resolver bean.</div>
 </dd>
@@ -5617,6 +5682,11 @@ the order they are declared.</div>
 <dt><a href="io/micronaut/views/ViewsResolver.html" class="type-name-link" title="interface in io.micronaut.views">ViewsResolver</a> - Interface in <a href="io/micronaut/views/package-summary.html">io.micronaut.views</a></dt>
 <dd>
 <div class="block">Contract to resolve the view.</div>
+</dd>
+<dt><a href="io/micronaut/views/ViewsSourceRoots.html" class="type-name-link" title="interface in io.micronaut.views">ViewsSourceRoots</a> - Interface in <a href="io/micronaut/views/package-summary.html">io.micronaut.views</a></dt>
+<dd>
+<div class="block">Where view sources live in development mode, so that a template engine reads an edited template from
+the project's sources, ahead of the class path, without waiting for the build to copy it.</div>
 </dd>
 <dt><a href="io/micronaut/views/ViewUtils.html" class="type-name-link" title="class in io.micronaut.views">ViewUtils</a> - Class in <a href="io/micronaut/views/package-summary.html">io.micronaut.views</a></dt>
 <dd>
