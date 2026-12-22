@@ -31,6 +31,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -57,6 +58,9 @@ final class SourceRootsCodeResolver implements CodeResolver {
     // the time of a file of the dynamic source directory when its stamp was last moved on: a template whose stamp a
     // change moved, once it went from the source roots, follows the time of that file from then on
     private final Map<String, Long> dynamicTimes = new ConcurrentHashMap<>();
+    // the times of the files of the dynamic source directory jte has read, as of the last refresh: empty for a name
+    // the directory had no file of, so that a file appearing with any time, the epoch included, is told from none
+    private final Map<String, OptionalLong> fileTimes = new ConcurrentHashMap<>();
     // jte recompiles a template when a stamp is later than the one it compiled with, so the stamps of changes
     // start after any time of a file, which the dynamic source directory still reports
     private final AtomicLong stamp = new AtomicLong(1L << 62);
@@ -87,6 +91,92 @@ final class SourceRootsCodeResolver implements CodeResolver {
     }
 
     /**
+     * @return Whether templates of a deprecated dynamic source directory are read, which follow the time of their
+     * files rather than the changes
+     */
+    boolean followsFileTimes() {
+        return dynamicSource != null;
+    }
+
+    /**
+     * @return Whether a file of the dynamic source directory that jte has read changed since the last refresh
+     */
+    boolean fileTimesChanged() {
+        if (dynamicSource == null) {
+            return false;
+        }
+        for (Map.Entry<String, OptionalLong> time : fileTimes.entrySet()) {
+            if (!dynamicTime(time.getKey()).equals(time.getValue())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Has jte see the times the files of the dynamic source directory have now, rather than those of the last
+     * refresh, so that it compiles those that changed again.
+     */
+    void refreshFileTimes() {
+        if (dynamicSource != null) {
+            // every name whose time is followed has an origin too: both are taken again from one look at its file
+            refreshOrigins();
+        }
+    }
+
+    /**
+     * Stops following a template that none of the source directories nor the class path has, as a lookup found:
+     * the times of such names are not looked at on every render.
+     *
+     * @param name The template name
+     */
+    void forget(String name) {
+        fileTimes.remove(name);
+        origins.remove(name);
+    }
+
+    /**
+     * Has every template jte has seen read from where it is read now, as of this refresh or change, and moves the
+     * stamp of each that moved, so that jte compiles it from there. Between two refreshes, the origin, as the time,
+     * of a template stays as it was: a template compiled from the class path does not switch to a file that appears
+     * in the middle of a render.
+     */
+    private void refreshOrigins() {
+        for (Map.Entry<String, Origin> entry : origins.entrySet()) {
+            String name = entry.getKey();
+            Observation seen = observe(name);
+            if (dynamicSource != null) {
+                fileTimes.put(name, seen.time());
+            }
+            if (seen.origin() != entry.getValue()) {
+                entry.setValue(seen.origin());
+                // the template is read from elsewhere now: compiled again from there, whatever the time of its file
+                stamps.put(name, stamp.incrementAndGet());
+                dynamicTimes.remove(name);
+            }
+        }
+    }
+
+    /**
+     * Where a template is read from, and the time of its file in the dynamic source directory, from one look at that
+     * file: a file that appears or goes in between cannot pair the class path with the time of a new file, which
+     * the next poll would take for unchanged, nor the dynamic source with no time.
+     *
+     * @param name The template name
+     * @return Where it is read from and the time of its dynamic file, if there is one
+     */
+    private Observation observe(String name) {
+        OptionalLong time = dynamicTime(name);
+        Origin origin;
+        if (sourceRoots.resolve(name, null).isPresent()) {
+            origin = Origin.SOURCE_ROOTS;
+        } else {
+            origin = time.isPresent() ? Origin.DYNAMIC_SOURCE : Origin.CLASS_PATH;
+        }
+        return new Observation(origin, time);
+    }
+
+    /**
      * Moves the stamp of every template a change reports, so that jte compiles it, and the templates that use
      * it, again on their next render.
      *
@@ -113,6 +203,8 @@ final class SourceRootsCodeResolver implements CodeResolver {
                 }
             }
         }
+        // a template added to the source roots, or gone from them, is read from elsewhere from now on
+        refreshOrigins();
     }
 
     @Override
@@ -121,7 +213,19 @@ final class SourceRootsCodeResolver implements CodeResolver {
             // neither a source directory nor the class path is read above the views folder
             return null;
         }
-        Optional<Path> source = sourceRoots.resolve(name, null).or(() -> dynamicFile(name));
+        // read from where the template is read from as of the last refresh or change, once jte has its time, so that
+        // the source jte compiles and the time it compiles it at come from the same place
+        Origin origin = origins.get(name);
+        Optional<Path> source;
+        if (origin == null) {
+            source = sourceRoots.resolve(name, null).or(() -> dynamicFile(name));
+        } else {
+            source = switch (origin) {
+                case SOURCE_ROOTS -> sourceRoots.resolve(name, null);
+                case DYNAMIC_SOURCE -> dynamicFile(name);
+                case CLASS_PATH -> Optional.empty();
+            };
+        }
         if (source.isPresent()) {
             try {
                 return Files.readString(source.get(), StandardCharsets.UTF_8);
@@ -137,23 +241,23 @@ final class SourceRootsCodeResolver implements CodeResolver {
         if (ViewsSourceRoots.climbsOut(name)) {
             return 0L;
         }
-        Optional<Path> dynamic = Optional.empty();
-        Origin origin;
-        if (sourceRoots.resolve(name, null).isPresent()) {
-            origin = Origin.SOURCE_ROOTS;
-        } else {
-            dynamic = dynamicFile(name);
-            origin = dynamic.isPresent() ? Origin.DYNAMIC_SOURCE : Origin.CLASS_PATH;
+        // where the template is read from as of the last refresh or change, which moves the stamp of one that moved;
+        // looked up the first time only, so that it does not change within a render
+        Origin origin = origins.get(name);
+        if (origin == null) {
+            Observation seen = observe(name);
+            origin = seen.origin();
+            origins.put(name, origin);
+            if (dynamicSource != null) {
+                // a file added to the dynamic source directory later takes over from the class path: its time, none
+                // now, is followed too, so that it is compiled before a render rather than within one
+                fileTimes.put(name, seen.time());
+            }
         }
-        Origin previous = origins.put(name, origin);
-        if (previous != null && previous != origin) {
-            // the template is read from elsewhere now: compiled again from there, whatever the time of its file
-            stamps.put(name, stamp.incrementAndGet());
-            dynamicTimes.remove(name);
-        }
-        if (dynamic.isPresent()) {
-            // not watched: jte follows the time of the file, as the dynamic mode did
-            return dynamicLastModified(name, dynamic.get());
+        if (origin == Origin.DYNAMIC_SOURCE) {
+            // not watched: jte follows the time of the file, as the dynamic mode did; the time as of the last
+            // refresh, which SourceTemplates makes before it compiles
+            return dynamicLastModified(name, fileTimes.getOrDefault(name, OptionalLong.empty()).orElse(0L));
         }
         // a template of the source roots, or one compiled from the class path, keeps its stamp until a change moves it
         return stamps.getOrDefault(name, 0L);
@@ -173,16 +277,10 @@ final class SourceRootsCodeResolver implements CodeResolver {
      * whenever the time of the file changes, so that each edit of the file is compiled again.
      *
      * @param name The template name
-     * @param file Its file in the dynamic source directory
+     * @param time The time of its file as of the last refresh
      * @return The last modification
      */
-    private long dynamicLastModified(String name, Path file) {
-        long time;
-        try {
-            time = Files.getLastModifiedTime(file).toMillis();
-        } catch (IOException e) {
-            time = 0L;
-        }
+    private long dynamicLastModified(String name, long time) {
         Long moved = stamps.get(name);
         if (moved == null) {
             return time;
@@ -194,6 +292,23 @@ final class SourceRootsCodeResolver implements CodeResolver {
             return next;
         }
         return moved;
+    }
+
+    /**
+     * @param name The template name
+     * @return The time of its file in the dynamic source directory, if the directory holds it
+     */
+    private OptionalLong dynamicTime(String name) {
+        Optional<Path> file = dynamicFile(name);
+        if (file.isEmpty()) {
+            return OptionalLong.empty();
+        }
+        try {
+            return OptionalLong.of(Files.getLastModifiedTime(file.get()).toMillis());
+        } catch (IOException e) {
+            // gone since
+            return OptionalLong.empty();
+        }
     }
 
     /**
@@ -226,5 +341,14 @@ final class SourceRootsCodeResolver implements CodeResolver {
         SOURCE_ROOTS,
         DYNAMIC_SOURCE,
         CLASS_PATH
+    }
+
+    /**
+     * Where a template is read from, with the time of its dynamic file, as one look found them.
+     *
+     * @param origin Where it is read from
+     * @param time The time of its file in the dynamic source directory, if there is one
+     */
+    private record Observation(Origin origin, OptionalLong time) {
     }
 }

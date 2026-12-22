@@ -290,6 +290,10 @@ class DevelopmentJteTemplatesTest {
             long before = resolver.getLastModified("page.jte");
             Files.writeString(fallback, "fallback " + edit);
             Files.setLastModifiedTime(fallback, FileTime.fromMillis(System.currentTimeMillis() + edit * 10_000L));
+            // the edit is seen once SourceTemplates refreshes the times, under the write lock, before it compiles
+            assertEquals(before, resolver.getLastModified("page.jte"));
+            assertTrue(resolver.fileTimesChanged());
+            resolver.refreshFileTimes();
             assertTrue(resolver.getLastModified("page.jte") > before, "edit " + edit + " is compiled again");
             assertEquals("fallback " + edit, resolver.resolve("page.jte"));
         }
@@ -312,16 +316,26 @@ class DevelopmentJteTemplatesTest {
         assertEquals("classpath", resolver.resolve("page.jte"));
         assertEquals(fallback, resolver.getLastModified("page.jte"));
 
-        // the unwatched dynamic source gains it, at a time before any stamp: it is read from there, and compiled again
+        // the unwatched dynamic source gains it, at a time before any stamp: jte sees it once the times are refreshed,
+        // as a render does before it compiles, and never in between, as within a render; then it is read from there,
+        // and compiled again
         Path added = Files.writeString(dynamic.resolve("page.jte"), "dynamic");
         Files.setLastModifiedTime(added, FileTime.fromMillis(1_000L));
+        assertTrue(resolver.fileTimesChanged());
+        assertEquals(fallback, resolver.getLastModified("page.jte"));
+        // the source agrees with the time until then
+        assertEquals("classpath", resolver.resolve("page.jte"));
+        resolver.refreshFileTimes();
         long fromDynamic = resolver.getLastModified("page.jte");
         assertTrue(fromDynamic > fallback);
         assertEquals("dynamic", resolver.resolve("page.jte"));
         assertEquals(fromDynamic, resolver.getLastModified("page.jte"));
 
-        // and it goes again: back to the class path, compiled again
+        // and it goes again: back to the class path, compiled again, as of the next refresh
         Files.delete(added);
+        assertTrue(resolver.fileTimesChanged());
+        assertEquals(fromDynamic, resolver.getLastModified("page.jte"));
+        resolver.refreshFileTimes();
         assertTrue(resolver.getLastModified("page.jte") > fromDynamic);
         assertEquals("classpath", resolver.resolve("page.jte"));
     }
