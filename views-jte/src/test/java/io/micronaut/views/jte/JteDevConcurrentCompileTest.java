@@ -255,11 +255,52 @@ class JteDevConcurrentCompileTest {
     void aLookupThatFindsNothingIsNotFollowed(@TempDir Path dynamic) throws Exception {
         SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(ViewsSourceRoots.none(), dynamic,
             new gg.jte.resolve.ResourceCodeResolver("none"));
-        resolver.getLastModified("missing.jte");
-        resolver.forget("missing.jte");
-        // a file that appears for the name is found by the next lookup, which looks again, not by every render
+        SourceTemplates templates = new SourceTemplates(
+            gg.jte.TemplateEngine.create(resolver, classes, gg.jte.ContentType.Html), resolver);
+        assertFalse(templates.hasTemplate("missing.jte"));
+        // a file that appears for the name is not polled on every render, as the miss would be, but found by the
+        // next lookup, which looks again
         Files.writeString(dynamic.resolve("missing.jte"), "<p>found</p>");
         assertFalse(resolver.fileTimesChanged());
+        assertTrue(templates.hasTemplate("missing.jte"));
+    }
+
+    @Test
+    void aFileOfTheDynamicSourceDirectoryThatAppearsDuringTheFirstLookupIsFollowed(@TempDir Path dynamic) throws Exception {
+        Path page = dynamic.resolve("page.jte");
+        // the file appears while the lookup is under way, once the dynamic source directory has been looked at
+        ViewsSourceRoots appearing = new ViewsSourceRoots() {
+            @Override
+            public boolean isEnabled() {
+                return true;
+            }
+
+            @Override
+            public List<Path> roots() {
+                return List.of();
+            }
+
+            @Override
+            public java.util.Optional<Path> resolve(String viewName, String extension) {
+                try {
+                    if (!Files.exists(page)) {
+                        Files.writeString(page, "dynamic");
+                        Files.setLastModifiedTime(page, FileTime.fromMillis(1_000L));
+                    }
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+                return java.util.Optional.empty();
+            }
+        };
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(appearing, dynamic,
+            new gg.jte.resolve.ResourceCodeResolver("none"));
+        long fromClassPath = resolver.getLastModified("page.jte");
+        // the class path, as the lookup found, with no time of a file: the next poll sees the file and takes it up
+        assertTrue(resolver.fileTimesChanged());
+        resolver.refreshFileTimes();
+        assertNotEquals(fromClassPath, resolver.getLastModified("page.jte"));
+        assertEquals("dynamic", resolver.resolve("page.jte"));
     }
 
     @Test
