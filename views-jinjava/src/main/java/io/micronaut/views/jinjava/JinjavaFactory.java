@@ -20,6 +20,7 @@ import com.hubspot.jinjava.JinjavaConfig;
 import io.micronaut.context.annotation.Factory;
 import io.micronaut.core.annotation.Internal;
 import jakarta.inject.Singleton;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Creates the Jinjava engine used by Views.
@@ -48,10 +49,16 @@ final class JinjavaFactory {
 
     /**
      * @param configuration Jinjava Views configuration
+     * @param developmentElResolver In development mode, what gives the engine a resolver of its own
      * @return JinjavaConfig
      */
     @Singleton
-    JinjavaConfig jinjavaConfig(JinjavaViewsRendererConfigurationProperties configuration) {
+    JinjavaConfig jinjavaConfig(JinjavaViewsRendererConfigurationProperties configuration,
+                                @Nullable JinjavaDevelopmentElResolver developmentElResolver) {
+        // the configuration bean is created, so every listener of it has run: the resolver it holds is final
+        if (developmentElResolver != null) {
+            return developmentElResolver.build(configuration.getConfig());
+        }
         return configuration.getConfig().build();
     }
 }
