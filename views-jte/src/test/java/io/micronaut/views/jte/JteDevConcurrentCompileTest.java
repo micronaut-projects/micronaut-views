@@ -266,6 +266,22 @@ class JteDevConcurrentCompileTest {
     }
 
     @Test
+    void aFileOfTheDynamicSourceDirectoryThatAppearsWithTheTimeOfTheEpochIsFollowed(@TempDir Path dynamic) throws Exception {
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(ViewsSourceRoots.none(), dynamic,
+            new gg.jte.resolve.ResourceCodeResolver("none"));
+        long fromClassPath = resolver.getLastModified("page.jte");
+        Path page = dynamic.resolve("page.jte");
+        Files.writeString(page, "dynamic");
+        Files.setLastModifiedTime(page, FileTime.fromMillis(0L));
+        // a file with the time 0 is still a file the class path template had not: the next poll takes it up
+        assertTrue(resolver.fileTimesChanged());
+        resolver.refreshFileTimes();
+        assertNotEquals(fromClassPath, resolver.getLastModified("page.jte"));
+        assertEquals("dynamic", resolver.resolve("page.jte"));
+        assertFalse(resolver.fileTimesChanged());
+    }
+
+    @Test
     void aFileOfTheDynamicSourceDirectoryThatAppearsDuringTheFirstLookupIsFollowed(@TempDir Path dynamic) throws Exception {
         Path page = dynamic.resolve("page.jte");
         // the file appears while the lookup is under way, once the dynamic source directory has been looked at

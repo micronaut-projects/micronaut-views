@@ -58,8 +58,9 @@ final class SourceRootsCodeResolver implements CodeResolver {
     // the time of a file of the dynamic source directory when its stamp was last moved on: a template whose stamp a
     // change moved, once it went from the source roots, follows the time of that file from then on
     private final Map<String, Long> dynamicTimes = new ConcurrentHashMap<>();
-    // the times of the files of the dynamic source directory jte has read, as of the last refresh
-    private final Map<String, Long> fileTimes = new ConcurrentHashMap<>();
+    // the times of the files of the dynamic source directory jte has read, as of the last refresh: empty for a name
+    // the directory had no file of, so that a file appearing with any time, the epoch included, is told from none
+    private final Map<String, OptionalLong> fileTimes = new ConcurrentHashMap<>();
     // jte recompiles a template when a stamp is later than the one it compiled with, so the stamps of changes
     // start after any time of a file, which the dynamic source directory still reports
     private final AtomicLong stamp = new AtomicLong(1L << 62);
@@ -104,8 +105,8 @@ final class SourceRootsCodeResolver implements CodeResolver {
         if (dynamicSource == null) {
             return false;
         }
-        for (Map.Entry<String, Long> time : fileTimes.entrySet()) {
-            if (fileTime(time.getKey()) != time.getValue()) {
+        for (Map.Entry<String, OptionalLong> time : fileTimes.entrySet()) {
+            if (!dynamicTime(time.getKey()).equals(time.getValue())) {
                 return true;
             }
         }
@@ -162,7 +163,7 @@ final class SourceRootsCodeResolver implements CodeResolver {
      * the next poll would take for unchanged, nor the dynamic source with no time.
      *
      * @param name The template name
-     * @return Where it is read from and the time of its dynamic file, 0 if there is none
+     * @return Where it is read from and the time of its dynamic file, if there is one
      */
     private Observation observe(String name) {
         OptionalLong time = dynamicTime(name);
@@ -172,7 +173,7 @@ final class SourceRootsCodeResolver implements CodeResolver {
         } else {
             origin = time.isPresent() ? Origin.DYNAMIC_SOURCE : Origin.CLASS_PATH;
         }
-        return new Observation(origin, time.orElse(0L));
+        return new Observation(origin, time);
     }
 
     /**
@@ -256,7 +257,7 @@ final class SourceRootsCodeResolver implements CodeResolver {
         if (origin == Origin.DYNAMIC_SOURCE) {
             // not watched: jte follows the time of the file, as the dynamic mode did; the time as of the last
             // refresh, which SourceTemplates makes before it compiles
-            return dynamicLastModified(name, fileTimes.getOrDefault(name, 0L));
+            return dynamicLastModified(name, fileTimes.getOrDefault(name, OptionalLong.empty()).orElse(0L));
         }
         // a template of the source roots, or one compiled from the class path, keeps its stamp until a change moves it
         return stamps.getOrDefault(name, 0L);
@@ -291,14 +292,6 @@ final class SourceRootsCodeResolver implements CodeResolver {
             return next;
         }
         return moved;
-    }
-
-    /**
-     * @param name The template name
-     * @return The time of its file in the dynamic source directory, or 0 if the directory does not hold it
-     */
-    private long fileTime(String name) {
-        return dynamicTime(name).orElse(0L);
     }
 
     /**
@@ -354,8 +347,8 @@ final class SourceRootsCodeResolver implements CodeResolver {
      * Where a template is read from, with the time of its dynamic file, as one look found them.
      *
      * @param origin Where it is read from
-     * @param time The time of its file in the dynamic source directory, 0 if there is none
+     * @param time The time of its file in the dynamic source directory, if there is one
      */
-    private record Observation(Origin origin, long time) {
+    private record Observation(Origin origin, OptionalLong time) {
     }
 }
