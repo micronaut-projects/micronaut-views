@@ -1024,6 +1024,9 @@ sourceSets {
 &lt;/build&gt;</code></pre>
 </div>
 </div>
+<div class="paragraph">
+<p>In development mode, under the Micronaut development launcher, the templates of the views source roots are compiled at runtime when <code>com.fizzed:rocker-compiler</code> is a <code>developmentOnly</code> dependency, and compiled again after an edit: see <a href="#devmode">development mode</a>. <code>micronaut.views.rocker.hot-reloading</code>, Rocker&#8217;s own reloading, is deprecated.</p>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_compile_time_type_checking">Compile Time Type Checking</h3>
@@ -1381,6 +1384,9 @@ class CustomSoyFileSetProvider implements SoyFileSetProvider {
     }
 }</code></pre>
 </div>
+</div>
+<div class="paragraph">
+<p>To find the files, a provider can use the <a href="../api/io/micronaut/views/soy/SoyTemplateSources.html">SoyTemplateSources</a> bean, as in <code>sources.add(SoyFileSet.builder(), "home.soy").build()</code>. It reads each file of the views folder from the class path, and in development mode from the views source roots first. Under the Micronaut development launcher the file set is compiled again when a <code>.soy</code> file changes, so an edit is rendered without a restart: see <a href="#devmode">development mode</a>.</p>
 </div>
 <div class="admonitionblock note">
 <table>
@@ -3459,9 +3465,12 @@ paths = "build/resources/main/views"</code></pre>
 </div>
 </div>
 <div class="paragraph">
-<p>This makes the server pick up a rebuilt bundle without a restart. It does not tell the browser, so the
+<p>This makes the server pick up a rebuilt bundle without a restart. In development mode (<code>micronaut.dev.enabled</code>) the directory of the bundle is also registered with the application&#8217;s file watcher, so that it is noticed even when <code>paths</code> does not cover it; outside development mode only <code>paths</code> is watched. It does not tell the browser, so the
 refresh is still manual — see <a href="#reactdevreload">Refreshing the browser on rebuild</a> for the module that
 closes that gap.</p>
+</div>
+<div class="paragraph">
+<p>Under the Micronaut development launcher (<code>./gradlew mnDev</code> or <code>mvn mn:dev</code>) none of this is needed: a bundle under one of the launcher&#8217;s resource roots is reloaded when the launcher reports its change, and the browser is refreshed through the launcher&#8217;s LiveReload server once the new bundle is loaded. See <a href="#devmode">development mode</a>.</p>
 </div>
 <div class="paragraph">
 <p>The <code>paths</code> property is correct if you&#8217;re using the default JS compilation setup created for you by Micronaut Starter. If your JS bundle is held in a different directory in your project, make sure to set the path appropriately.</p>
@@ -3580,6 +3589,20 @@ the file, drops its pool of GraalJS contexts, and the next render uses the rebui
 <p>Nothing tells the browser, though, so the refresh is still manual. The <code>micronaut-views-react-dev</code>
 module closes that gap: it adds a small script to every rendered page which listens for a rebuild and
 reloads when one happens.</p>
+</div>
+<div class="admonitionblock tip">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-tip" title="Tip"></i>
+</td>
+<td class="content">
+Under the Micronaut development launcher, with its LiveReload server running, the browser is refreshed
+through LiveReload instead, once the new bundle is loaded, and this module adds nothing to the page. It needs
+neither this module nor its property. The channel below is what refreshes the browser without the launcher.
+</td>
+</tr>
+</table>
 </div>
 <div class="sect1">
 <h2 id="_installation">Installation</h2>
@@ -4121,7 +4144,7 @@ export { mymod };</code></pre>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">JTE</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">A template found in the source roots is compiled from there at runtime, into <code>micronaut.views.jte.dynamic-path</code>, and compiled again on the next render after a <code>.jte</code> or <code>.kte</code> file changes, together with the templates that use it. Any other template is rendered from its precompiled class, which follows the class reload, or compiled from the class path when it has none. A page compiled at runtime compiles the layouts and partials it calls with it, so they must be available as sources too, in the source roots or as <code>.jte</code> or <code>.kte</code> files on the class path: one shipped only as a precompiled class, from a library for example, renders in production but fails when the page is compiled in development mode. <code>micronaut.views.jte.dynamic</code> and <code>dynamic-source-path</code> are deprecated: in development mode, the dynamic source directory is read after the source roots.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A template found in the source roots is compiled from there at runtime, into a directory of the application context&#8217;s own under <code>micronaut.views.jte.dynamic-path</code>, deleted when the context stops, and compiled again on the next render after a <code>.jte</code> or <code>.kte</code> file changes, together with the templates that use it. These templates render one at a time, so that none is compiled while another renders. Any other template is rendered from its precompiled class, which follows the class reload, or compiled from the class path when it has none. A page compiled at runtime compiles the layouts and partials it calls with it, so they must be available as sources too, in the source roots or as <code>.jte</code> or <code>.kte</code> files on the class path: one shipped only as a precompiled class, from a library for example, renders in production but fails when the page is compiled in development mode. <code>micronaut.views.jte.dynamic</code> and <code>dynamic-source-path</code> are deprecated: in development mode, the dynamic source directory is read after the source roots.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Handlebars</p></td>
@@ -4129,16 +4152,41 @@ export { mymod };</code></pre>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Jinjava</p></td>
-<td class="tableblock halign-left valign-top"><p class="tableblock">Templates and the templates they include or extend are read from the source roots ahead of the class path. Jinjava parses a template on every render, so there is nothing to clear.</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Templates and the templates they include or extend are read from the source roots ahead of the class path. Jinjava parses a template on every render, so there is nothing to clear. Each context has an EL resolver of its own, unless the application set one, so that Jinjava&#8217;s static default does not keep the classes of a retired generation.</p></td>
 </tr>
 <tr>
 <td class="tableblock halign-left valign-top"><p class="tableblock">Velocity</p></td>
 <td class="tableblock halign-left valign-top"><p class="tableblock">The default engine reads the templates of the views folder from the source roots ahead of the class path, and the class path through the application&#8217;s class loader. It caches no template, so there is nothing to clear.</p></td>
 </tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Soy</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">The file set is compiled again when a <code>.soy</code> file changes. It is the file set your <a href="../api/io/micronaut/views/soy/SoyFileSetProvider.html">SoyFileSetProvider</a> provides, asked for again: build it with <a href="../api/io/micronaut/views/soy/SoyTemplateSources.html">SoyTemplateSources</a>, which finds each file in the source roots ahead of the class path, so that the edit is what is compiled. While the file set does not compile, rendering fails with the compilation error. Templates the provider precompiled are classes, and follow the class reload.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Rocker</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">With <code>com.fizzed:rocker-compiler</code> on the class path (a <code>developmentOnly</code> dependency) and a JDK, every Rocker template of the source roots is compiled at runtime, with Rocker&#8217;s own parser and generator, against the application&#8217;s classes, and compiled again on the next render after a Rocker template changes. Any other template is the class the build generated, loaded through the application&#8217;s class loader, so it follows the class reload. Without <code>rocker-compiler</code>, an edited template is rendered once the build regenerates it: use the build tool&#8217;s compile mode (<code>micronaut.dev.compile.mode=build-tool</code>) so that the Rocker plugin runs. A template returned as a <code>RockerWritable</code> from <code>views.home.template(&#8230;&#8203;)</code> is always the generated class. See the note below on <code>hot-reloading</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">JStachio</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">Templates are compiled into classes by the annotation processor, so an edit is a class change: the next generation renders it. There is nothing to watch and no setting. A template given inline, with <code>@JStache(template = &#8230;&#8203;)</code>, is part of its source file, which the launcher compiles again when it changes. A template file, with <code>@JStache(path = &#8230;&#8203;)</code>, is a resource: editing only the file compiles nothing, so the renderer generated from it is the one compiled before until its record is compiled again, by an edit of the record or the launcher&#8217;s manual reload, which compiles every source. The annotation processor finds a template file through its <code>jstache.resourcesPath</code> option, the resources directory: in development mode, <code>-Ajstache.resourcesPath=&#8230;&#8203;</code> must be among the launcher&#8217;s Java compile options, <code>micronaut.dev.compile.java.options</code>.</p></td>
+</tr>
+<tr>
+<td class="tableblock halign-left valign-top"><p class="tableblock">React</p></td>
+<td class="tableblock halign-left valign-top"><p class="tableblock">A server bundle or render script read from a file is reloaded when the launcher reports a change of it under one of its resource roots, and through the process&#8217;s file watcher otherwise (see <a href="#react-dev-mode">Development</a>). The browser is refreshed through the launcher&#8217;s LiveReload server once the new bundle is loaded, and <code>micronaut-views-react-dev</code> leaves its own script out of the page while LiveReload runs.</p></td>
+</tr>
 </tbody>
 </table>
-<div class="paragraph">
-<p>Soy, Rocker, JStachio and React keep their own reload settings for now. Rocker and JStachio templates are classes, so they follow the class reload once the build regenerates them.</p>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+<code>micronaut.views.rocker.hot-reloading</code> is deprecated. It turns on Rocker&#8217;s own hot reloading (<code>RockerRuntime</code>) outside development mode, as before, and has no effect in development mode. Rocker&#8217;s reloading cannot work under the launcher: <code>RockerRuntime</code> is one per process, in the library class loader shared by every generation, it reads its template directory from <code>rocker-compiler.conf</code>, and it defines the recompiled classes in a loader whose parent is the library class loader. A template that imports a class of the application, which the launcher loads in a generation class loader, does not link there. In development mode <code>RockerRuntime</code> keeps its plain bootstrap, which finds a template&#8217;s class through the loader of its model, and views compiles the templates of the source roots itself.
+</td>
+</tr>
+</table>
 </div>
 <div class="paragraph">
 <p>Further roots can be configured. They are read in development mode only, ahead of the launcher&#8217;s roots:</p>

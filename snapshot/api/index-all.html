@@ -87,6 +87,10 @@ loadScripts(document, 'script');</script>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/turbo/TurboStream.Builder.html#action(io.micronaut.views.turbo.TurboStreamAction)" class="member-name-link">action(TurboStreamAction)</a> - Method in class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/TurboStream.Builder.html" title="class in io.micronaut.views.turbo">TurboStream.Builder</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/soy/SoyTemplateSources.html#add(com.google.template.soy.SoyFileSet.Builder,java.lang.String...)" class="member-name-link">add(SoyFileSet.Builder, String...)</a> - Method in class io.micronaut.views.soy.<a href="io/micronaut/views/soy/SoyTemplateSources.html" title="class in io.micronaut.views.soy">SoyTemplateSources</a></dt>
+<dd>
+<div class="block">Adds Soy files of the views folder to a file set.</div>
+</dd>
 <dt><a href="io/micronaut/views/turbo/VisitAction.html#ADVANCE" class="member-name-link">ADVANCE</a> - Enum constant in enum class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/VisitAction.html" title="enum class in io.micronaut.views.turbo">VisitAction</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/turbo/TurboStream.Builder.html#after()" class="member-name-link">after()</a> - Method in class io.micronaut.views.turbo.<a href="io/micronaut/views/turbo/TurboStream.Builder.html" title="class in io.micronaut.views.turbo">TurboStream.Builder</a></dt>
@@ -2786,6 +2790,8 @@ for Micronaut's bean introspection system (a form of compile-time reflection cod
 <dd>
 <div class="block">Contains classes specific to Views rendered with Velocity.</div>
 </dd>
+<dt><a href="io/micronaut/views/react/ReactBrowserRefresh.html#isActive()" class="member-name-link">isActive()</a> - Method in interface io.micronaut.views.react.<a href="io/micronaut/views/react/ReactBrowserRefresh.html" title="interface in io.micronaut.views.react">ReactBrowserRefresh</a></dt>
+<dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleConfiguration.html#isAllowOverrideCoreOperators()" class="member-name-link">isAllowOverrideCoreOperators()</a> - Method in interface io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleConfiguration.html" title="interface in io.micronaut.views.pebble">PebbleConfiguration</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html#isAllowOverrideCoreOperators()" class="member-name-link">isAllowOverrideCoreOperators()</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html" title="class in io.micronaut.views.pebble">PebbleConfigurationProperties</a></dt>
@@ -2890,10 +2896,18 @@ source roots are compiled at runtime and compiled again after an edit.</div>
 <dt><a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html#isGreedyMatchMethod()" class="member-name-link">isGreedyMatchMethod()</a> - Method in class io.micronaut.views.pebble.<a href="io/micronaut/views/pebble/PebbleConfigurationProperties.html" title="class in io.micronaut.views.pebble">PebbleConfigurationProperties</a></dt>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/rocker/RockerViewsRendererConfiguration.html#isHotReloading()" class="member-name-link">isHotReloading()</a> - Method in interface io.micronaut.views.rocker.<a href="io/micronaut/views/rocker/RockerViewsRendererConfiguration.html" title="interface in io.micronaut.views.rocker">RockerViewsRendererConfiguration</a></dt>
-<dd>&nbsp;</dd>
+<dd>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Rocker's own hot reloading, outside development mode. Under the development launcher, the
+templates of the views source roots are compiled after an edit without it.</div>
+</div>
+</dd>
 <dt><a href="io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html#isHotReloading()" class="member-name-link">isHotReloading()</a> - Method in class io.micronaut.views.rocker.<a href="io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.rocker">RockerViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">Whether hot reloading is enabled.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Rocker's own hot reloading, outside development mode. Under the development launcher, the
+templates of the views source roots are compiled after an edit without it.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/htmx/http/HtmxRequestUtils.html#isHtmxRequest(io.micronaut.http.HttpRequest)" class="member-name-link">isHtmxRequest(HttpRequest)</a> - Static method in class io.micronaut.views.htmx.http.<a href="io/micronaut/views/htmx/http/HtmxRequestUtils.html" title="class in io.micronaut.views.htmx.http">HtmxRequestUtils</a></dt>
 <dd>&nbsp;</dd>
@@ -4066,6 +4080,11 @@ separators that starts and ends with a "/".</div>
 </dd>
 <dt><a href="io/micronaut/views/http/RawModelAndViewMessageBodyHandler.html#%3Cinit%3E(io.micronaut.views.ModelAndViewRenderer)" class="member-name-link">RawModelAndViewMessageBodyHandler(ModelAndViewRenderer)</a> - Constructor for class io.micronaut.views.http.<a href="io/micronaut/views/http/RawModelAndViewMessageBodyHandler.html" title="class in io.micronaut.views.http">RawModelAndViewMessageBodyHandler</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/react/ReactBrowserRefresh.html" class="type-name-link" title="interface in io.micronaut.views.react">ReactBrowserRefresh</a> - Interface in <a href="io/micronaut/views/react/package-summary.html">io.micronaut.views.react</a></dt>
+<dd>
+<div class="block">Refreshes the browser after the server bundle was rebuilt, through the LiveReload server of the development
+launcher (<code>micronaut-dev</code>), when it runs one.</div>
+</dd>
 <dt><a href="io/micronaut/views/react/ReactContextProvider.html" class="type-name-link" title="interface in io.micronaut.views.react">ReactContextProvider</a> - Interface in <a href="io/micronaut/views/react/package-summary.html">io.micronaut.views.react</a></dt>
 <dd>
 <div class="block">Provides callback-scoped access to a context capable of executing JavaScript.</div>
@@ -4505,6 +4524,10 @@ imported by others.</div>
 <dd>&nbsp;</dd>
 <dt><a href="io/micronaut/views/fields/formelementresolvers/DefaultFormElementResolver.html#resolve(io.micronaut.core.beans.BeanProperty)" class="member-name-link">resolve(BeanProperty)</a> - Method in class io.micronaut.views.fields.formelementresolvers.<a href="io/micronaut/views/fields/formelementresolvers/DefaultFormElementResolver.html" title="class in io.micronaut.views.fields.formelementresolvers">DefaultFormElementResolver</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/soy/SoyTemplateSources.html#resolve(java.lang.String)" class="member-name-link">resolve(String)</a> - Method in class io.micronaut.views.soy.<a href="io/micronaut/views/soy/SoyTemplateSources.html" title="class in io.micronaut.views.soy">SoyTemplateSources</a></dt>
+<dd>
+<div class="block">Finds a Soy file of the views folder.</div>
+</dd>
 <dt><a href="io/micronaut/views/ViewsSourceRoots.html#resolve(java.lang.String,java.lang.String)" class="member-name-link">resolve(String, String)</a> - Method in interface io.micronaut.views.<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views">ViewsSourceRoots</a></dt>
 <dd>
 <div class="block">Resolves a view to the source file that holds it.</div>
@@ -4845,7 +4868,10 @@ to view renderers.</div>
 </dd>
 <dt><a href="io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html#setHotReloading(boolean)" class="member-name-link">setHotReloading(boolean)</a> - Method in class io.micronaut.views.rocker.<a href="io/micronaut/views/rocker/RockerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.rocker">RockerViewsRendererConfigurationProperties</a></dt>
 <dd>
-<div class="block">Whether hot reloading is enabled.</div>
+<div class="deprecation-block"><span class="deprecated-label">Deprecated.</span>
+<div class="deprecation-comment">Rocker's own hot reloading, outside development mode. Under the development launcher, the
+templates of the views source roots are compiled after an edit without it.</div>
+</div>
 </dd>
 <dt><a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html#setIncompatibleImprovements(freemarker.template.Version)" class="member-name-link">setIncompatibleImprovements(Version)</a> - Method in class io.micronaut.views.freemarker.<a href="io/micronaut/views/freemarker/FreemarkerViewsRendererConfigurationProperties.html" title="class in io.micronaut.views.freemarker">FreemarkerViewsRendererConfigurationProperties</a></dt>
 <dd>
@@ -4986,6 +5012,12 @@ source directory of the views folder, such as <code>src/main/resources/views</co
 </dd>
 <dt><a href="io/micronaut/views/soy/SoySauceViewsRenderer.html#%3Cinit%3E(io.micronaut.views.ViewsConfiguration,io.micronaut.views.csp.CspConfiguration,io.micronaut.views.soy.SoyNamingMapProvider,io.micronaut.views.soy.SoyViewsRendererConfigurationProperties)" class="member-name-link">SoySauceViewsRenderer(ViewsConfiguration, CspConfiguration, SoyNamingMapProvider, SoyViewsRendererConfigurationProperties)</a> - Constructor for class io.micronaut.views.soy.<a href="io/micronaut/views/soy/SoySauceViewsRenderer.html" title="class in io.micronaut.views.soy">SoySauceViewsRenderer</a></dt>
 <dd>&nbsp;</dd>
+<dt><a href="io/micronaut/views/soy/SoyTemplateSources.html" class="type-name-link" title="class in io.micronaut.views.soy">SoyTemplateSources</a> - Class in <a href="io/micronaut/views/soy/package-summary.html">io.micronaut.views.soy</a></dt>
+<dd>
+<div class="block">Finds the Soy files of the views folder for a <a href="io/micronaut/views/soy/SoyFileSetProvider.html" title="interface in io.micronaut.views.soy"><code>SoyFileSetProvider</code></a>: in development mode under a
+<a href="io/micronaut/views/ViewsSourceRoots.html" title="interface in io.micronaut.views"><code>views source root</code></a> first, so that the file set is built from the project's sources,
+and on the class path otherwise.</div>
+</dd>
 <dt><a href="io/micronaut/views/soy/SoyViewsRendererConfiguration.html" class="type-name-link" title="interface in io.micronaut.views.soy">SoyViewsRendererConfiguration</a> - Interface in <a href="io/micronaut/views/soy/package-summary.html">io.micronaut.views.soy</a></dt>
 <dd>
 <div class="block">Configuration for the soy view renderer.</div>
