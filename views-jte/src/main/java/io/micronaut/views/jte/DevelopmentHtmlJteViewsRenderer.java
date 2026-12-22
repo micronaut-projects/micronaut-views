@@ -29,6 +29,7 @@ import io.micronaut.http.annotation.Produces;
 import io.micronaut.views.ViewUtils;
 import io.micronaut.views.ViewsConfiguration;
 import io.micronaut.views.ViewsSourceRoots;
+import jakarta.annotation.PreDestroy;
 import jakarta.inject.Singleton;
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -84,5 +85,15 @@ final class DevelopmentHtmlJteViewsRenderer<T> extends HtmlJteViewsRenderer<T> i
     @Override
     public @Nullable DevelopmentJteTemplates templates() {
         return templates;
+    }
+
+    /**
+     * Deletes the class directory of the templates compiled at runtime, which no other renderer uses.
+     */
+    @PreDestroy
+    void close() {
+        if (templates != null) {
+            templates.close();
+        }
     }
 }

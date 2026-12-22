@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -140,6 +141,128 @@ class JteDevConcurrentCompileTest {
     }
 
     @Test
+    void aPageCallsTheLayoutItWasCompiledWithAfterANestedRenderDuringWhichTheLayoutChangesItsParameters() throws Exception {
+        // the page loads its layout only after the nested render, which also compiles a template of its own
+        files.add(write("race/nested.jte", """
+            @param Object inner
+            $unsafe{inner.toString()}@template.race.layout(title = "nested", content = @`<p>nested</p>`)"""));
+        try (ApplicationContext context = run()) {
+            HtmlJteViewsRenderer<Map<String, Object>> renderer = renderer(context);
+            List<Future<String>> others = new ArrayList<>();
+            Object inner = new Object() {
+                @Override
+                public String toString() {
+                    try {
+                        // while this page renders, the layout gains a parameter, then a page that uses it compiles
+                        others.add(executor.submit(() -> {
+                            Path layout = write("race/layout.jte", """
+                                @param gg.jte.Content content
+                                @param String title
+                                @param String subtitle = "sub"
+                                <html><head><title>${title} edited</title></head><body>@template.race.header(title = title)${content}@template.race.footer()</body></html>""");
+                            ((DefaultBeanContext) context).notifyResourceChange(
+                                new ResourceChange(ResourceKind.VIEWS, List.of(root), List.of(layout), List.of(), false));
+                            return render(renderer, "race/page1", "Sergio");
+                        }));
+                        Thread.sleep(200);
+                        others.add(executor.submit(() -> render(renderer, "race/page0", "Sergio")));
+                        Thread.sleep(200);
+                        return render(renderer, "race/inner0", Map.of("number", 0));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new IllegalStateException(e);
+                    }
+                }
+            };
+            String body = render(renderer, "race/nested", Map.of("inner", inner));
+            assertTrue(body.contains("<p>inner 0</p>") && body.contains("<title>nested one</title>") && body.contains("<p>nested</p>"), body);
+            for (Future<String> other : others) {
+                String page = other.get(2, TimeUnit.MINUTES);
+                assertTrue(page.contains("<header>page"), page);
+            }
+            // the edit, which waited for the page, is rendered from then on
+            assertTrue(render(renderer, "race/page2", "Sergio").contains("<title>page2 edited</title>"));
+        }
+    }
+
+    @Test
+    void contextsAliveAtTheSameTimeWithTheSameDynamicPathCompileIntoDirectoriesOfTheirOwn() throws Exception {
+        List<String> failures = new ArrayList<>();
+        try (ApplicationContext first = run(); ApplicationContext second = run()) {
+            HtmlJteViewsRenderer<Map<String, Object>> one = renderer(first);
+            HtmlJteViewsRenderer<Map<String, Object>> two = renderer(second);
+            Path firstDirectory = ((DevelopmentJteViewsRenderer<?>) one).templates().classDirectory();
+            Path secondDirectory = ((DevelopmentJteViewsRenderer<?>) two).templates().classDirectory();
+            assertNotEquals(firstDirectory, secondDirectory);
+            assertTrue(firstDirectory.startsWith(classes) && secondDirectory.startsWith(classes));
+
+            // the first renders of both, at once, compile the same layout
+            CyclicBarrier start = new CyclicBarrier(PAGES);
+            List<Future<String>> renders = new ArrayList<>();
+            for (int i = 0; i < PAGES; i++) {
+                HtmlJteViewsRenderer<Map<String, Object>> renderer = i % 2 == 0 ? one : two;
+                String view = "race/page" + i;
+                renders.add(executor.submit(() -> {
+                    start.await();
+                    return render(renderer, view, "Sergio");
+                }));
+            }
+            for (int i = 0; i < PAGES; i++) {
+                try {
+                    String body = renders.get(i).get(2, TimeUnit.MINUTES);
+                    assertTrue(body.contains("<title>page" + i + " one</title>") && body.contains("<p>" + i + " Sergio</p>"), body);
+                } catch (ExecutionException e) {
+                    failures.add("page" + i + ": " + rootCause(e));
+                }
+            }
+            assertEquals(List.of(), failures);
+
+            // a context that closes deletes its directory, and leaves the other's
+            first.close();
+            assertFalse(Files.exists(firstDirectory));
+            assertTrue(Files.isDirectory(secondDirectory));
+            assertTrue(render(two, "race/page0", "Sergio").contains("<title>page0 one</title>"));
+        }
+    }
+
+    @Test
+    void theClassDirectoryIsDeletedOnceARenderUnderWayEnds() throws Exception {
+        try (ApplicationContext context = run()) {
+            HtmlJteViewsRenderer<Map<String, Object>> renderer = renderer(context);
+            DevelopmentJteTemplates templates = ((DevelopmentJteViewsRenderer<?>) renderer).templates();
+            Path directory = templates.classDirectory();
+            List<Future<?>> closes = new ArrayList<>();
+            Object inner = new Object() {
+                @Override
+                public String toString() {
+                    closes.add(executor.submit(templates::close));
+                    try {
+                        Thread.sleep(200);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    // the render is under way: the directory of the classes it loads is still there
+                    return Files.isDirectory(directory) ? "present" : "deleted";
+                }
+            };
+            assertTrue(render(renderer, "race/outer", Map.of("inner", inner)).contains("<section>present</section>"));
+            closes.get(0).get(2, TimeUnit.MINUTES);
+            assertFalse(Files.exists(directory));
+        }
+    }
+
+    @Test
+    void aLookupThatFindsNothingIsNotFollowed(@TempDir Path dynamic) throws Exception {
+        SourceRootsCodeResolver resolver = new SourceRootsCodeResolver(ViewsSourceRoots.none(), dynamic,
+            new gg.jte.resolve.ResourceCodeResolver("none"));
+        resolver.getLastModified("missing.jte");
+        resolver.forget("missing.jte");
+        // a file that appears for the name is found by the next lookup, which looks again, not by every render
+        Files.writeString(dynamic.resolve("missing.jte"), "<p>found</p>");
+        assertFalse(resolver.fileTimesChanged());
+    }
+
+    @Test
     void aLayoutOfTheDynamicSourceDirectoryIsCompiledAgainOnceItsFileChanges(@TempDir Path dynamic) throws Exception {
         Path layout = dynamic.resolve("dynamic/layout.jte");
         Files.createDirectories(layout.getParent());
@@ -177,8 +300,20 @@ class JteDevConcurrentCompileTest {
     }
 
     private static String render(HtmlJteViewsRenderer<Map<String, Object>> renderer, String view) throws IOException {
+        return render(renderer, view, Map.of());
+    }
+
+    private static String render(HtmlJteViewsRenderer<Map<String, Object>> renderer, String view, String name) {
+        return render(renderer, view, Map.of("name", name));
+    }
+
+    private static String render(HtmlJteViewsRenderer<Map<String, Object>> renderer, String view, Map<String, Object> model) {
         StringWriter out = new StringWriter();
-        renderer.render(view, Map.of(), null).writeTo(out);
+        try {
+            renderer.render(view, model, null).writeTo(out);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
         return out.toString();
     }
 

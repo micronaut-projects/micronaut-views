@@ -16,8 +16,8 @@
 package io.micronaut.views.jte;
 
 import gg.jte.TemplateOutput;
+import gg.jte.output.StringOutput;
 import gg.jte.output.Utf8ByteOutput;
-import gg.jte.output.WriterOutput;
 import io.micronaut.core.annotation.Internal;
 import io.micronaut.core.io.Writable;
 
@@ -27,12 +27,13 @@ import java.io.Writer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.UnaryOperator;
 
 /**
  * A template of development mode as a {@link Writable}: it renders through {@link SourceTemplates}, which compiles
- * the template first if it needs to be, and holds the read lock while it renders. Writes as {@link JteWritable}
- * does.
+ * the template first if it needs to be, and holds its lock while it renders. The template is rendered into a buffer,
+ * which is written once the lock is let go, so that a slow reader of the output keeps no other render waiting.
+ * Writes as {@link JteWritable} does otherwise.
  *
  * @author graemerocher
  * @since 6.4.0
@@ -42,7 +43,7 @@ final class SourceTemplatesWritable implements Writable {
     private final SourceTemplates sourceTemplates;
     private final String viewName;
     private final Map<String, Object> data;
-    private final Function<TemplateOutput, TemplateOutput> outputDecorator;
+    private final UnaryOperator<TemplateOutput> outputDecorator;
 
     /**
      * @param sourceTemplates The templates of development mode, which compile at runtime
@@ -50,7 +51,7 @@ final class SourceTemplatesWritable implements Writable {
      * @param data The model
      * @param outputDecorator Decorates the output
      */
-    SourceTemplatesWritable(SourceTemplates sourceTemplates, String viewName, Map<String, Object> data, Function<TemplateOutput, TemplateOutput> outputDecorator) {
+    SourceTemplatesWritable(SourceTemplates sourceTemplates, String viewName, Map<String, Object> data, UnaryOperator<TemplateOutput> outputDecorator) {
         this.sourceTemplates = sourceTemplates;
         this.viewName = viewName;
         this.data = data;
@@ -63,7 +64,9 @@ final class SourceTemplatesWritable implements Writable {
 
     @Override
     public void writeTo(Writer out) throws IOException {
-        render(new WriterOutput(out));
+        StringOutput output = new StringOutput();
+        render(output);
+        out.write(output.toString());
     }
 
     @Override

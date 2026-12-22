@@ -31,14 +31,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
@@ -64,12 +65,13 @@ final class DevelopmentJteTemplates {
 
     private final TemplateEngine precompiled;
     private final SourceTemplates sourceTemplates;
+    private final Path ownClassDirectory;
 
     /**
      * @param viewsConfiguration Views configuration
      * @param jteViewsRendererConfiguration JTE specific configuration
      * @param contentType JTE content type of the renderer
-     * @param classDirectory Where to generate source and class files of templates compiled at runtime
+     * @param classDirectory Under which each engine generates the source and class files of the templates it compiles at runtime, in a directory of its own
      * @param sourceRoots The views source roots, enabled
      * @param classLoader The application's class loader, which templates compiled at runtime and the class path of
      *                    their compilation come from; null for the default
@@ -91,13 +93,60 @@ final class DevelopmentJteTemplates {
         String root = resourceRoot(folder);
         CodeResolver classPath = classLoader != null ? new ResourceCodeResolver(root, classLoader) : new ResourceCodeResolver(root);
         SourceRootsCodeResolver sourceResolver = new SourceRootsCodeResolver(sourceRoots, dynamicSource, classPath);
+        // every engine compiles into a directory of its own: two contexts alive at once, as across a restart, or two
+        // that share the dynamic path, never write the class files the other loads
+        ownClassDirectory = ownDirectory(classDirectory);
         TemplateEngine sourceEngine = classLoader != null
-            ? TemplateEngine.create(sourceResolver, classDirectory, contentType, classLoader)
-            : TemplateEngine.create(sourceResolver, classDirectory, contentType);
+            ? TemplateEngine.create(sourceResolver, ownClassDirectory, contentType, classLoader)
+            : TemplateEngine.create(sourceResolver, ownClassDirectory, contentType);
         sourceEngine.setBinaryStaticContent(jteViewsRendererConfiguration.isBinaryStaticContent());
         sourceTemplates = new SourceTemplates(sourceEngine, sourceResolver);
-        LOGGER.info("Development mode: compiling the views of the source roots at runtime into {}, and using the precompiled views otherwise.", classDirectory);
+        LOGGER.info("Development mode: compiling the views of the source roots at runtime into {}, and using the precompiled views otherwise.", ownClassDirectory);
         precompiled = createPrecompiled(contentType, classLoader);
+    }
+
+    /**
+     * @return The directory the templates compiled at runtime are generated into, which no other engine uses
+     */
+    Path classDirectory() {
+        return ownClassDirectory;
+    }
+
+    /**
+     * Deletes the class directory of the engine, once the renderer is done with it, and once a render under way ends.
+     */
+    void close() {
+        sourceTemplates.close(this::deleteClassDirectory);
+    }
+
+    private void deleteClassDirectory() {
+        try (Stream<Path> files = Files.walk(ownClassDirectory)) {
+            // the deepest first, so that each directory is empty when it is deleted
+            files.sorted(Comparator.reverseOrder()).forEach(DevelopmentJteTemplates::deleteQuietly);
+        } catch (IOException | UncheckedIOException e) {
+            LOGGER.debug("Could not delete the class directory {} of the development templates", ownClassDirectory, e);
+        }
+    }
+
+    /**
+     * @param parent The class directory configured, such as {@code build/jte-classes/html}
+     * @return A new directory under it, for one engine
+     */
+    static Path ownDirectory(Path parent) {
+        try {
+            Files.createDirectories(parent);
+            return Files.createTempDirectory(parent, "context-");
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not create a class directory for the development templates under " + parent, e);
+        }
+    }
+
+    private static void deleteQuietly(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            LOGGER.debug("Could not delete {}", file, e);
+        }
     }
 
     /**
@@ -144,7 +193,7 @@ final class DevelopmentJteTemplates {
      * @param outputDecorator Decorates the output of the renderer
      * @return The template, from the source roots or precompiled
      */
-    Writable render(String viewName, Map<String, Object> model, Function<TemplateOutput, TemplateOutput> outputDecorator) {
+    Writable render(String viewName, Map<String, Object> model, UnaryOperator<TemplateOutput> outputDecorator) {
         for (String extension : EXTENSIONS) {
             String name = viewName(viewName, extension);
             SourceTemplates source = sourceFor(name);

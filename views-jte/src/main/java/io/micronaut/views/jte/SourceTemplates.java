@@ -19,12 +19,10 @@ import gg.jte.TemplateEngine;
 import gg.jte.TemplateOutput;
 import io.micronaut.context.watch.ResourceChange;
 import io.micronaut.core.annotation.Internal;
-import org.jspecify.annotations.Nullable;
 
+import java.util.HashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.locks.ReentrantReadWriteLock;
-import java.util.function.Supplier;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * The templates of development mode, which jte compiles at runtime, rendered so that no template is compiled
@@ -35,13 +33,14 @@ import java.util.function.Supplier;
  * a time. A template loads the classes of the templates it uses lazily, as it renders, from that directory. Pages
  * that share a layout therefore compile it at the same time on their first renders, after a restart for example,
  * and one page can load the layout's class while another compilation writes it: {@code ClassFormatError: Truncated
- * class file}, or the class of the layout before an edit.</p>
+ * class file}, or the class of the layout of another compilation.</p>
  *
- * <p>Here a template is compiled, if it needs to be, under a write lock, and every render holds a read lock. A
- * template known to be compiled since the last change renders under the read lock alone, so renders still run at
- * the same time, and a template known to be missing is not looked for again; a change forgets them all. Templates
- * of a deprecated dynamic source directory follow the time of their files, which no change reports: jte sees the
- * times as of the last check, which every render makes, and a file that changed is a change.</p>
+ * <p>Here a template is compiled, if it needs to be, and rendered under one lock, which the engine's class directory,
+ * of its own, needs no other: no class file is written while a template renders, and the classes a render loads all
+ * come from the compilation it started with. A template rendered within the render of another, on the same thread,
+ * takes the lock again and sees what the outer render saw: the times of the files of a deprecated dynamic source
+ * directory, which no change reports, are only looked at when no render is under way on the thread, and a change
+ * waits for the render to end. Renders of development mode take turns, which their output buffers keep short.</p>
  *
  * @author graemerocher
  * @since 6.4.0
@@ -51,9 +50,10 @@ final class SourceTemplates {
 
     private final TemplateEngine engine;
     private final SourceRootsCodeResolver resolver;
-    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
-    // whether a template exists, since the last change, and if it does, it is compiled with every template it uses
-    private final Map<String, Boolean> resolved = new ConcurrentHashMap<>();
+    private final ReentrantLock lock = new ReentrantLock();
+    // whether a template exists, since the last change, and if it does, it is compiled with every template it uses;
+    // read and written under the lock only
+    private final Map<String, Boolean> resolved = new HashMap<>();
 
     /**
      * @param engine The engine that compiles the templates of the resolver
@@ -77,19 +77,25 @@ final class SourceTemplates {
      * @return Whether the template exists, which compiles it
      */
     boolean hasTemplate(String name) {
-        followFileTimes();
-        Boolean exists = known(name);
-        if (exists != null) {
-            return exists;
-        }
-        return exclusively(() -> {
+        lock.lock();
+        try {
+            followFileTimes();
+            Boolean exists = resolved.get(name);
+            if (exists != null) {
+                return exists;
+            }
             boolean found = engine.hasTemplate(name);
-            // a file may appear in the dynamic source directory, which no change reports
             if (found || !resolver.followsFileTimes()) {
                 resolved.put(name, found);
+            } else {
+                // a file may appear in the dynamic source directory, which no change reports: the next lookup looks
+                // again, and until then the time of a template that is not there is not followed
+                resolver.forget(name);
             }
             return found;
-        });
+        } finally {
+            lock.unlock();
+        }
     }
 
     /**
@@ -100,20 +106,17 @@ final class SourceTemplates {
      * @param output The output
      */
     void render(String name, Map<String, Object> model, TemplateOutput output) {
-        ReentrantReadWriteLock.ReadLock read = lock.readLock();
-        read.lock();
+        lock.lock();
         try {
             followFileTimes();
-            if (!Boolean.TRUE.equals(known(name))) {
-                exclusively(() -> {
-                    engine.prepareForRendering(name);
-                    return resolved.put(name, true);
-                });
+            if (!Boolean.TRUE.equals(resolved.get(name))) {
+                engine.prepareForRendering(name);
+                resolved.put(name, true);
             }
-            // the read lock, taken again before the write lock went, keeps the template compiled until the render ends
+            // under the lock, the templates the render loads stay those of its compilation until it ends
             engine.render(name, model, output);
         } finally {
-            read.unlock();
+            lock.unlock();
         }
     }
 
@@ -123,57 +126,40 @@ final class SourceTemplates {
      * @param change The change
      */
     void changed(ResourceChange change) {
-        ReentrantReadWriteLock.WriteLock write = lock.writeLock();
-        write.lock();
+        lock.lock();
         try {
             resolver.changed(change);
             resolved.clear();
         } finally {
-            write.unlock();
+            lock.unlock();
         }
     }
 
     /**
-     * Runs an action under the write lock. A thread that renders, and asks for a template within its render,
-     * releases its read locks first, which it cannot exchange for the write lock otherwise, and takes them again
-     * before it lets the write lock go.
+     * Runs the cleanup of the engine's class directory once no render is under way, so that no render loses a class
+     * file it has yet to load.
+     *
+     * @param cleanup The cleanup
      */
-    private <V> V exclusively(Supplier<V> action) {
-        if (lock.isWriteLockedByCurrentThread()) {
-            return action.get();
-        }
-        ReentrantReadWriteLock.ReadLock read = lock.readLock();
-        ReentrantReadWriteLock.WriteLock write = lock.writeLock();
-        int holds = lock.getReadHoldCount();
-        for (int i = 0; i < holds; i++) {
-            read.unlock();
-        }
-        write.lock();
+    void close(Runnable cleanup) {
+        lock.lock();
         try {
-            return action.get();
+            resolved.clear();
+            cleanup.run();
         } finally {
-            for (int i = 0; i < holds; i++) {
-                read.lock();
-            }
-            write.unlock();
+            lock.unlock();
         }
     }
 
     /**
      * Forgets what is compiled once a file of the dynamic source directory changed, which no change reports, and
-     * has jte see the new times then: a render never compiles under the read lock.
+     * has jte see the new times then. Within a render, on the thread that renders, nothing is refreshed: the times,
+     * and so the classes, stay those the outer render started with.
      */
     private void followFileTimes() {
-        if (resolver.followsFileTimes() && resolver.fileTimesChanged()) {
-            exclusively(() -> {
-                resolver.refreshFileTimes();
-                resolved.clear();
-                return null;
-            });
+        if (lock.getHoldCount() == 1 && resolver.followsFileTimes() && resolver.fileTimesChanged()) {
+            resolver.refreshFileTimes();
+            resolved.clear();
         }
-    }
-
-    private @Nullable Boolean known(String name) {
-        return resolved.get(name);
     }
 }
