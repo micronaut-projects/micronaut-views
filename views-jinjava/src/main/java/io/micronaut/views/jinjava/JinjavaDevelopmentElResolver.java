@@ -21,8 +21,6 @@ import com.hubspot.jinjava.el.TypeConvertingMapELResolver;
 import com.hubspot.jinjava.el.ext.JinjavaBeanELResolver;
 import com.hubspot.jinjava.el.ext.JinjavaListELResolver;
 import io.micronaut.context.env.DevelopmentActive;
-import io.micronaut.context.event.BeanCreatedEvent;
-import io.micronaut.context.event.BeanCreatedEventListener;
 import io.micronaut.core.annotation.Internal;
 import jakarta.inject.Singleton;
 import jinjava.javax.el.ArrayELResolver;
@@ -36,24 +34,31 @@ import jinjava.javax.el.ResourceBundleELResolver;
  * good: one held by the parent tier would keep every generation that rendered a template. A copy of the default resolver
  * goes with its context. A resolver the application set itself is left as it is.
  *
+ * <p>{@link JinjavaFactory} builds the configuration through this bean once the configuration bean is created, so after
+ * every listener of the configuration has chosen its resolver, read-only or read-write.</p>
+ *
  * @since 6.4.0
  */
 @Internal
 @Singleton
 @DevelopmentActive
-final class JinjavaDevelopmentElResolver implements BeanCreatedEventListener<JinjavaViewsRendererConfigurationProperties> {
+final class JinjavaDevelopmentElResolver {
 
-    @Override
-    public JinjavaViewsRendererConfigurationProperties onCreated(BeanCreatedEvent<JinjavaViewsRendererConfigurationProperties> event) {
-        JinjavaConfig.Builder config = event.getBean().getConfig();
-        // the builder has no getter: what it would build tells which resolver it holds
-        ELResolver configured = config.build().getElResolver();
+    /**
+     * @param config The configuration, as the application's listeners left it
+     * @return The configuration it builds, with a copy of the default resolver in place of the default
+     */
+    JinjavaConfig build(JinjavaConfig.Builder config) {
+        // the builder has no getter: what it builds tells which resolver it holds
+        JinjavaConfig built = config.build();
+        ELResolver configured = built.getElResolver();
         if (configured == JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_ONLY) {
-            config.withElResolver(copyOfDefault(true));
-        } else if (configured == JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_WRITE) {
-            config.withElResolver(copyOfDefault(false));
+            return config.withElResolver(copyOfDefault(true)).build();
         }
-        return event.getBean();
+        if (configured == JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_WRITE) {
+            return config.withElResolver(copyOfDefault(false)).build();
+        }
+        return built;
     }
 
     /**

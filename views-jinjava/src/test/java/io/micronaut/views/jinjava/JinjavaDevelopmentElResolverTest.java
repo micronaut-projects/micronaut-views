@@ -9,6 +9,8 @@ import io.micronaut.context.annotation.Requires;
 import io.micronaut.context.env.DevelopmentMode;
 import io.micronaut.context.event.BeanCreatedEvent;
 import io.micronaut.context.event.BeanCreatedEventListener;
+import io.micronaut.core.annotation.Order;
+import io.micronaut.core.order.Ordered;
 import jakarta.inject.Singleton;
 import jinjava.de.odysseus.el.util.SimpleContext;
 import jinjava.javax.el.CompositeELResolver;
@@ -32,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JinjavaDevelopmentElResolverTest {
 
     private static final String SPEC = "JinjavaDevelopmentElResolverTest";
+    private static final String WRITABLE = "JinjavaDevelopmentElResolverTest.writable";
     private static final String READ_ONLY_RESOLVER = JinjavaViewsRendererConfigurationProperties.PREFIX + ".config.read-only-resolver";
 
     @Test
@@ -121,6 +124,19 @@ class JinjavaDevelopmentElResolverTest {
     }
 
     @Test
+    void aListenerThatSelectsTheWritableResolverGetsAWritableResolverOfItsContext() {
+        try (ApplicationContext first = ApplicationContext.run(Map.of(DevelopmentMode.PROPERTY, true, "spec.name", WRITABLE));
+             ApplicationContext second = ApplicationContext.run(Map.of(DevelopmentMode.PROPERTY, true, "spec.name", WRITABLE))) {
+            ELResolver resolver = first.getBean(JinjavaConfig.class).getElResolver();
+            assertNotSame(JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_WRITE, resolver);
+            assertNotSame(JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_ONLY, resolver);
+            assertNotSame(second.getBean(JinjavaConfig.class).getElResolver(), resolver);
+            assertEquals(writes(JinjavaInterpreterResolver.DEFAULT_RESOLVER_READ_WRITE), writes(resolver));
+            assertSame(resolver, first.getBean(Jinjava.class).getGlobalConfig().getElResolver());
+        }
+    }
+
+    @Test
     void aResolverTheApplicationSetIsLeftAsItIs() {
         try (ApplicationContext context = ApplicationContext.run(Map.of(DevelopmentMode.PROPERTY, true, "spec.name", SPEC))) {
             assertSame(OwnResolver.RESOLVER, context.getBean(JinjavaConfig.class).getElResolver());
@@ -164,6 +180,21 @@ class JinjavaDevelopmentElResolverTest {
         @Override
         public JinjavaViewsRendererConfigurationProperties onCreated(BeanCreatedEvent<JinjavaViewsRendererConfigurationProperties> event) {
             event.getBean().getConfig().withElResolver(RESOLVER);
+            return event.getBean();
+        }
+    }
+
+    /**
+     * An application listener that selects the read-write resolver, after any other listener of the configuration.
+     */
+    @Singleton
+    @Order(Ordered.LOWEST_PRECEDENCE)
+    @Requires(property = "spec.name", value = WRITABLE)
+    static final class WritableResolver implements BeanCreatedEventListener<JinjavaViewsRendererConfigurationProperties> {
+
+        @Override
+        public JinjavaViewsRendererConfigurationProperties onCreated(BeanCreatedEvent<JinjavaViewsRendererConfigurationProperties> event) {
+            event.getBean().getConfig().withReadOnlyResolver(false);
             return event.getBean();
         }
     }
