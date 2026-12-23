@@ -16,7 +16,7 @@ snippet::io.micronaut.views.docs.views.ViewsController[tags="clazz,map,endclass"
 
 <1> Use `@View` annotation to indicate the view name which should be used to render a view for the route.
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 NOTE: The model has to be a `java.util.Map`. Convert a Scala `Map`, and any Scala collection inside it that the template iterates over, with `asJava`.
 --
@@ -29,7 +29,7 @@ snippet::io.micronaut.views.docs.views.ViewsController[tags="clazz,pojo,endclass
 
 Use the https://micronaut-projects.github.io/micronaut-core/latest/api/io/micronaut/core/annotation/Introspected.html[@Introspected] annotation on your POJO object to  generate `BeanIntrospection` metadata at compilation time.
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 NOTE: A template that calls JavaBean getters on an object of the model, such as `$fruit.getName()` in Velocity, needs them to exist. Annotate the parameters of a case class with `@BeanProperty` to add them.
 --

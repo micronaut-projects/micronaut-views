@@ -21,7 +21,7 @@ snippet::io.micronaut.views.docs.fieldset.BookSave[]
 
 NOTE: The field types and the validation annotations in the previous code sample influence the form generation.
 
-[.lang-scala]
+[.multi-language-text.lang-scala]
 --
 NOTE: Declare numbers as a boxed type such as `Integer`. The form generation leaves out a field of the type `Int`, and with a boxed type `@NotNull` reports a number that is missing in the submission.
 --
