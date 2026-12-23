@@ -18,6 +18,7 @@ import io.micronaut.views.htmx.http.HtmxResponse
 import io.micronaut.views.htmx.http.HtmxResponseHeaders
 import org.jspecify.annotations.Nullable
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -38,6 +39,8 @@ class HtmxTest:
 
     html = client.retrieve(HttpRequest.GET[Any]("/fruits/htmx"))
     assertTrue(html.contains("<!DOCTYPE html>"))
+    assertTrue(html.contains("<h1>fruit: Apple</h1>"))
+    assertFalse(html.contains("$"))
 
   @Test
   def testOutOfBandSwaps(@Client("/") httpClient: HttpClient): Unit =

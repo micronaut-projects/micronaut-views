@@ -67,9 +67,10 @@ class TurboFrameTest:
       HttpRequest.POST("/frame/messages/1", body)
         .contentType(MediaType.MULTIPART_FORM_DATA)
         .accept(TurboMediaType.TURBO_STREAM)
+        .header(TurboHttpHeaders.TURBO_FRAME, "message_1")
     )
     assertEquals(
-      "<turbo-stream action=\"update\"><template><h1>My new title</h1>\n" +
+      "<turbo-stream action=\"update\" target=\"message_1\"><template><h1>My new title</h1>\n" +
         "<p>My new body</p>\n" +
         "</template></turbo-stream>",
       html

@@ -21,12 +21,14 @@
     <title>Fruits</title>
 </head>
 <body>
-<h1>fruit: $name</h1>
-<h1>color: $color</h1>
-
-## this is the same as above
+## the model is either a map with a fruit or the fruit itself
+#if($fruit)
 <h1>fruit: $fruit.getName()</h1>
 <h1>color: $fruit.getColor()</h1>
+#else
+<h1>fruit: $name</h1>
+<h1>color: $color</h1>
+#end
 
 </body>
 </html>
