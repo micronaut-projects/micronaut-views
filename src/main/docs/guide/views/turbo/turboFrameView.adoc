@@ -52,4 +52,7 @@ include::{testsSuite}/resources/views/edit.vm[]
 include::{testsSuite}/resources/views/form.vm[]
 ----
 
+NOTE: Velocity does not escape the values it inserts. See <<velocity, Apache Velocity>> for how to HTML-escape them, as
+the values of a message that users write must be.
+
 snippet::io.micronaut.views.docs.turbo.TurboFrameTest[tags="turboFrameView",indent=0]
