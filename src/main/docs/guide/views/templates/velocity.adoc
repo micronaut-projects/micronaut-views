@@ -13,4 +13,26 @@ The example shown in the <<views, Views>> section, could be rendered with the fo
 include::{testsviewsVelocity}/resources/views/home.vm[tag=html]
 ----
 
+=== Escaping
 
+Velocity inserts the value of a reference such as `$username` into the page as it is. Unlike Thymeleaf or Jinjava, it
+does not HTML-escape values by default, so a template must not print a value that comes from a user unless it is
+escaped.
+
+Velocity's `EscapeHtmlReference` event handler HTML-escapes every reference. To use it, set it on the `VelocityEngine`
+with a listener:
+
+snippet::io.micronaut.views.docs.velocity.HtmlEscapingListener[tags="clazz"]
+
+With this listener, a `username` of `+<b>x</b>+` is rendered as `+&lt;b&gt;x&lt;/b&gt;+`. The handler does not know where
+in the page a reference stands, which is why Velocity 2.5 deprecates it. HTML escaping is right for two places:
+
+* the text between tags
+* an ordinary text attribute in double quotes, such as the `value` of an input. The handler does not escape single quotes.
+
+It does not make a value safe anywhere else. Check a URL in an `href` or `src` before you put it in the model, so that a
+user cannot choose its scheme, and keep values that come from users out of event handler attributes such as `onclick`,
+out of `<script>` and `<style>` elements, and out of `style` attributes.
+
+To print trusted HTML, limit the handler to the references that match a regular expression with the
+`eventhandler.escape.html.match` property.
