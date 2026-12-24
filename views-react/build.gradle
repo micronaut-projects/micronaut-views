@@ -43,6 +43,8 @@ dependencies {
 node {
     download = true
     version = "21.7.1"
+    // A repository of the project would replace those of the settings, which declare the one for Node.js
+    distBaseUrl = null
     nodeProjectDir = file("${project.projectDir}/src/test/js")
 }
 
