@@ -839,6 +839,121 @@ runtime = [
 &lt;/html&gt;</code></pre>
 </div>
 </div>
+<div class="sect2">
+<h3 id="_escaping">Escaping</h3>
+<div class="paragraph">
+<p>Velocity inserts the value of a reference such as <code>$username</code> into the page as it is. Unlike Thymeleaf or Jinjava, it
+does not HTML-escape values by default, so a template must not print a value that comes from a user unless it is
+escaped.</p>
+</div>
+<div class="paragraph">
+<p>Velocity&#8217;s <code>EscapeHtmlReference</code> event handler HTML-escapes every reference. To use it, set it on the <code>VelocityEngine</code>
+with a listener:</p>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-java hljs" data-lang="java">import io.micronaut.context.event.BeanCreatedEvent;
+import io.micronaut.context.event.BeanCreatedEventListener;
+import jakarta.inject.Singleton;
+import org.apache.velocity.app.VelocityEngine;
+import org.apache.velocity.app.event.implement.EscapeHtmlReference;
+import org.apache.velocity.runtime.RuntimeConstants;
+
+@Singleton
+public class HtmlEscapingListener implements BeanCreatedEventListener&lt;VelocityEngine&gt; {
+
+    @Override
+    public VelocityEngine onCreated(BeanCreatedEvent&lt;VelocityEngine&gt; event) {
+        VelocityEngine engine = event.getBean();
+        engine.setProperty(RuntimeConstants.EVENTHANDLER_REFERENCEINSERTION, EscapeHtmlReference.class.getName());
+        return engine;
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-python hljs" data-lang="python">from jakarta.inject import Singleton
+from micronaut.context.event import BeanCreatedEvent, BeanCreatedEventListener
+from org.apache.velocity.app import VelocityEngine
+from org.apache.velocity.runtime import RuntimeConstants
+
+
+@Singleton
+class HtmlEscapingListener(BeanCreatedEventListener[VelocityEngine]):
+
+    def onCreated(self, event: BeanCreatedEvent[VelocityEngine]) -&gt; VelocityEngine:
+        engine = event.getBean()
+        engine.setProperty(RuntimeConstants.EVENTHANDLER_REFERENCEINSERTION,
+                           "org.apache.velocity.app.event.implement.EscapeHtmlReference")
+        return engine</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-kotlin hljs" data-lang="kotlin">import io.micronaut.context.event.BeanCreatedEvent
+import io.micronaut.context.event.BeanCreatedEventListener
+import jakarta.inject.Singleton
+import org.apache.velocity.app.VelocityEngine
+import org.apache.velocity.app.event.implement.EscapeHtmlReference
+import org.apache.velocity.runtime.RuntimeConstants
+
+@Singleton
+class HtmlEscapingListener : BeanCreatedEventListener&lt;VelocityEngine&gt; {
+
+    override fun onCreated(event: BeanCreatedEvent&lt;VelocityEngine&gt;): VelocityEngine {
+        val engine = event.bean
+        engine.setProperty(RuntimeConstants.EVENTHANDLER_REFERENCEINSERTION, EscapeHtmlReference::class.java.name)
+        return engine
+    }
+}</code></pre>
+</div>
+</div>
+<div class="listingblock multi-language-sample">
+<div class="content">
+<pre class="highlightjs highlight"><code class="language-groovy hljs" data-lang="groovy">import io.micronaut.context.event.BeanCreatedEvent
+import io.micronaut.context.event.BeanCreatedEventListener
+import jakarta.inject.Singleton
+import org.apache.velocity.app.VelocityEngine
+import org.apache.velocity.app.event.implement.EscapeHtmlReference
+import org.apache.velocity.runtime.RuntimeConstants
+
+@Singleton
+class HtmlEscapingListener implements BeanCreatedEventListener&lt;VelocityEngine&gt; {
+
+    @Override
+    VelocityEngine onCreated(BeanCreatedEvent&lt;VelocityEngine&gt; event) {
+        VelocityEngine engine = event.bean
+        engine.setProperty(RuntimeConstants.EVENTHANDLER_REFERENCEINSERTION, EscapeHtmlReference.name)
+        return engine
+    }
+}</code></pre>
+</div>
+</div>
+<div class="paragraph">
+<p>With this listener, a <code>username</code> of <code>&lt;b&gt;x&lt;/b&gt;</code> is rendered as <code>&amp;lt;b&amp;gt;x&amp;lt;/b&amp;gt;</code>. The handler does not know where
+in the page a reference stands, which is why Velocity 2.5 deprecates it. HTML escaping is right for two places:</p>
+</div>
+<div class="ulist">
+<ul>
+<li>
+<p>the text between tags</p>
+</li>
+<li>
+<p>an ordinary text attribute in double quotes, such as the <code>value</code> of an input. The handler does not escape single quotes.</p>
+</li>
+</ul>
+</div>
+<div class="paragraph">
+<p>It does not make a value safe anywhere else. Check a URL in an <code>href</code> or <code>src</code> before you put it in the model, so that a
+user cannot choose its scheme, and keep values that come from users out of event handler attributes such as <code>onclick</code>,
+out of <code>&lt;script&gt;</code> and <code>&lt;style&gt;</code> elements, and out of <code>style</code> attributes.</p>
+</div>
+<div class="paragraph">
+<p>To print trusted HTML, limit the handler to the references that match a regular expression with the
+<code>eventhandler.escape.html.match</code> property.</p>
+</div>
+</div>
 
 <h2 id="freemarker"><a class="anchor" href="#freemarker"></a>3.1.4 Apache Freemarker</h2>
 
@@ -5507,6 +5622,19 @@ runtime = [
     &lt;input type="submit"&gt;
 &lt;/form&gt;</code></pre>
 </div>
+</div>
+<div class="admonitionblock note">
+<table>
+<tr>
+<td class="icon">
+<i class="fa icon-note" title="Note"></i>
+</td>
+<td class="content">
+Velocity does not escape the values it inserts. See <a href="#velocity">Apache Velocity</a> for how to HTML-escape them, as
+the values of a message that users write must be.
+</td>
+</tr>
+</table>
 </div>
 <div class="listingblock multi-language-sample">
 <div class="content">
