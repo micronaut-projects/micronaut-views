@@ -15,7 +15,11 @@ export class RewriteMapProvider implements SoyNamingMapProvider.Required {
     constructor(resourceLoader: ResourceLoader) {
         // load the renaming map embedded as a resource
         const json = resourceLoader.getResourceAsStream(RewriteMapProvider.RENAMING_MAP_NAME).orElse(null);
-        this.renamingMap = json ? JSON.parse(new TextDecoder().decode(Uint8Array.from(json.readAllBytes()))) : {};
+        try {
+            this.renamingMap = json ? JSON.parse(new TextDecoder().decode(Uint8Array.from(json.readAllBytes()))) : {};
+        } finally {
+            json?.close();
+        }
     }
 
     /**
