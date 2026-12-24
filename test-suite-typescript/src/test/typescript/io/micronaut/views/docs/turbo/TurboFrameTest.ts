@@ -42,14 +42,14 @@ export class TurboFrameTest {
     async aMultipartFormPostIsAnsweredWithATurboStream(): Promise<void> {
         const body = MultipartBody.builder()
             .addPart("id", "1")
-            .addPart("title", "My new title")
-            .addPart("body", "My new body")
+            .addPart("title", "My new <title>")
+            .addPart("body", "My new body & more")
             .build();
         const html = await this.httpClient.retrieve(HttpRequest.POST("/frame/messages/1", body)
             .contentType(MediaType.MULTIPART_FORM_DATA)
             .accept(TurboMediaType.TURBO_STREAM));
-        Assertions.assertEquals('<turbo-stream action="update"><template><h1>My new title</h1>\n'
-            + "<p>My new body</p>\n"
+        Assertions.assertEquals('<turbo-stream action="update"><template><h1>My new &lt;title&gt;</h1>\n'
+            + "<p>My new body &amp; more</p>\n"
             + "</template></turbo-stream>", html);
     }
 }
