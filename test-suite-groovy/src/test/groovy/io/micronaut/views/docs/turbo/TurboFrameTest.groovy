@@ -58,8 +58,8 @@ class TurboFrameTest extends Specification {
         when:
         MultipartBody body = MultipartBody.builder()
                 .addPart("id", "1")
-                .addPart("title", "My new title")
-                .addPart("body", "My new body")
+                .addPart("title", "My new <title>")
+                .addPart("body", "My new body & more")
                 .build()
         html = client.retrieve(
                 HttpRequest.POST("/frame/messages/1", body)
@@ -69,8 +69,8 @@ class TurboFrameTest extends Specification {
         )
 
         then:
-        html == '''<turbo-stream action="update"><template><h1>My new title</h1>
-                  |<p>My new body</p>
+        html == '''<turbo-stream action="update"><template><h1>My new &lt;title&gt;</h1>
+                  |<p>My new body &amp; more</p>
                   |</template></turbo-stream>'''.stripMargin()
     }
 

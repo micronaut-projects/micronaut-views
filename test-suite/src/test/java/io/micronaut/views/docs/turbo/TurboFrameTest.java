@@ -74,16 +74,16 @@ class TurboFrameTest {
 
         MultipartBody body = MultipartBody.builder()
             .addPart("id", "1")
-            .addPart("title", "My new title")
-            .addPart("body", "My new body")
+            .addPart("title", "My new <title>")
+            .addPart("body", "My new body & more")
             .build();
         html = client.retrieve(
             HttpRequest.POST("/frame/messages/1", body)
                 .contentType(MediaType.MULTIPART_FORM_DATA)
                 .accept(TurboMediaType.TURBO_STREAM),
             String.class);
-        assertEquals("<turbo-stream action=\"update\"><template><h1>My new title</h1>\n" +
-            "<p>My new body</p>\n" +
+        assertEquals("<turbo-stream action=\"update\"><template><h1>My new &lt;title&gt;</h1>\n" +
+            "<p>My new body &amp; more</p>\n" +
             "</template></turbo-stream>", html);
     }
 

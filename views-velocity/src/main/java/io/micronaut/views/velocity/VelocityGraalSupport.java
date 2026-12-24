@@ -27,6 +27,7 @@ import io.micronaut.core.annotation.TypeHint;
  */
 @TypeHint(
         value = {
+                org.apache.velocity.app.event.implement.EscapeHtmlReference.class,
                 org.apache.velocity.runtime.resource.ResourceManagerImpl.class,
                 org.apache.velocity.runtime.resource.loader.ClasspathResourceLoader.class,
                 org.apache.velocity.runtime.resource.ResourceCacheImpl.class,
