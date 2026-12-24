@@ -3,6 +3,16 @@ plugins {
     id "com.github.node-gradle.node" version "7.1.0"
 }
 
+// The Node.js plugin adds its download repository to this project, and Gradle ignores the repositories of the settings
+// for a project that has its own
+repositories {
+    maven {
+        name = providers.gradleProperty('mavenCentralMirrorName').get()
+        url = uri(providers.gradleProperty('mavenCentralMirrorUrl').get())
+    }
+    mavenCentral()
+}
+
 dependencies {
     annotationProcessor(mnValidation.micronaut.validation.processor)
 
