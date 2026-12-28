@@ -19,10 +19,10 @@ jackson = "2.23.1"
 managed-rocker = "2.4.0"
 managed-soy = "2024-02-26"
 org-json = "20261213"
-managed-thymeleaf = "3.1.7.RELEASE"
+managed-thymeleaf = "3.1.8.RELEASE"
 managed-velocity = "2.5"
 
-pebble = "4.2.1"
+pebble = "4.2.2"
 thymeleaf-extra-java8time = "3.0.4.RELEASE"
 [libraries]
 # Core
