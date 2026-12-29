@@ -6,4 +6,9 @@ snippet::io.micronaut.views.model.ConfigViewModelProcessor[tags="class"]
 
 <1> Use `@Singleton` to designate this class as a singleton in the Micronaut Bean Context.
 
+[.multi-language-text.lang-scala]
+--
+NOTE: A processor like this one adds to the model, so controllers have to return a mutable map, such as `mutable.Map[String, Any]("loggedIn" -> true).asJava`. The result of `asJava` on an immutable `Map` is read-only.
+--
+
 If you use Micronaut Security, Micronaut Views registers a api:views.model.ViewModelProcessor[] to enrich models with security related information.
